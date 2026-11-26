@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webツール一覧</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#131c30;--border:#2b3955;--text:#e9eefb;--muted:#9baac5;--accent:#60bcff}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:radial-gradient(circle at 95% 0%,#183659 0%,transparent 32%),var(--bg)}
+.shell{max-width:880px;margin:auto;padding:28px 20px 48px}
+h1{font-size:22px;margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 22px}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{display:block;background:linear-gradient(155deg,#172239,#111a2c);border:1px solid var(--border);border-radius:14px;padding:16px;color:var(--text);text-decoration:none}
+.card:hover{border-color:#4b9bdb}
+.card h2{font-size:16px;margin:0 0 6px}
+.card p{margin:0;color:var(--muted);font-size:13px}
+.card .open{display:inline-block;margin-top:12px;color:var(--accent);font-size:13px}
+footer{margin-top:26px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <h1>Webツール一覧</h1>
+  <p class="sub">作成したWebツールへのリンク集です。</p>
+
+  <div class="tools">
+    <a class="card" href="https://luna-vr.github.io/VRCCameraDollyEditor/">
+      <h2>Camera Dolly Studio</h2>
+      <p>VRChatのカメラドリーの軌道を作成するJSON生成補助ツールです（AIで作成したWebツール）。3Dプレビューで確認しながらキーフレームを編集できます。</p>
+      <span class="open">開く →</span>
+    </a>
+  </div>
+
+  <footer>各ツールはVRChat非公式の個人制作ツールです。</footer>
+</div>
+</body>
+</html>
