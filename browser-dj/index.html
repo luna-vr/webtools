@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser DJ - ブラウザDJシステム v1</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#111318;color:#eef1f5}
+header{padding:14px 18px 6px}
+h1{font-size:20px;margin:0}
+.sub{color:#9aa3af;font-size:13px;margin-top:4px;line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding:10px 14px 28px}
+.decks{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.decks{grid-template-columns:1fr}}
+.deck{background:#1b1f27;border:1px solid #2c323e;border-radius:14px;padding:14px}
+.deck.a{border-top:4px solid #4da3ff}.deck.b{border-top:4px solid #ff7a59}
+.deck h2{margin:0 0 6px;font-size:17px}
+.now{font-size:14px;min-height:22px;word-break:break-all}
+.badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:99px;background:#2c323e;color:#cbd5e1;margin-right:6px}
+.ytbox{aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden;margin:10px 0;display:none}
+.ytbox iframe,.ytbox>div{width:100%;height:100%}
+audio{width:100%;margin:8px 0;display:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+button{background:#2b3342;color:#fff;border:1px solid #3d4759;border-radius:9px;padding:8px 12px;cursor:pointer;font-size:14px}
+button:hover{background:#374258}button.primary{background:#2563eb;border-color:#2563eb}
+button.warn{background:#7f1d1d;border-color:#991b1b}
+input[type=text]{flex:1;min-width:160px;background:#0f1217;color:#fff;border:1px solid #3d4759;border-radius:9px;padding:8px 10px;font-size:14px}
+input[type=range]{accent-color:#60a5fa}
+.seek{width:100%}
+.time{font-variant-numeric:tabular-nums;color:#cbd5e1;font-size:13px}
+label{font-size:13px;color:#cbd5e1}
+.vol{flex:1;min-width:90px}
+.mixer{background:#1b1f27;border:1px solid #2c323e;border-radius:14px;padding:14px;margin-top:14px;text-align:center}
+.mixer input[type=range]{width:min(680px,92%)}
+.panel{background:#1b1f27;border:1px solid #2c323e;border-radius:14px;padding:14px;margin-top:14px}
+.panel h2{margin:0 0 10px;font-size:17px}
+ol#playlist{margin:8px 0;padding-left:26px}
+ol#playlist li{padding:8px 6px;border-bottom:1px solid #262c38;line-height:1.5}
+ol#playlist li.missing{color:#fca5a5}
+.small{font-size:12px;color:#9aa3af;line-height:1.7}
+.hidden{display:none!important}
+.jogwrap{display:flex;gap:14px;align-items:center;margin:10px 0}
+.jog{width:150px;height:150px;border-radius:50%;flex:none;cursor:grab;touch-action:none;position:relative;
+ background:radial-gradient(circle at center,#3a4152 0 26%,#171a21 27% 68%,#2c323e 69% 100%);
+ border:3px solid #4b5568;box-shadow:0 4px 14px rgba(0,0,0,.5);user-select:none}
+.jog:active{cursor:grabbing}
+.jog .marker{position:absolute;left:50%;top:6%;width:5px;height:42%;margin-left:-2.5px;border-radius:3px;background:#fbbf24;transform-origin:50% 107%}
+.jog .center{position:absolute;inset:38%;border-radius:50%;background:#111318;border:1px solid #4b5568;display:flex;align-items:center;justify-content:center;font-weight:700;color:#cbd5e1}
+.cueinfo{font-size:13px;color:#fbbf24;min-height:20px}
+</style>
+</head>
+<body>
+<header class="wrap" style="padding-bottom:0">
+<h1>Browser DJ <span class="small">v1.2 / ジョグ＋CUE対応・プレイリストはA/B共通</span></h1>
+<div class="sub">左右2デッキ（A / B）＋クロスフェーダー。曲は YouTube（埋め込み可の動画のみ）か、手元の mp3 / wav などから読み込めます。<br>
+※ YouTubeの音は埋め込みプレーヤーの中で鳴るため、音量と再生位置しか操作できません。エフェクトはローカルファイル専用として後から追加できます。</div>
+</header>
+
+<div class="wrap">
+<div class="decks">
+  <section class="deck a" id="deckA">
+    <h2>DECK A</h2>
+    <div class="now" id="nowA"><span class="badge">未読込</span>曲が入っていません</div>
+    <div class="ytbox" id="ytboxA"><div id="ytA"></div></div>
+    <audio id="audioA" controls></audio>
+    <div class="jogwrap"><div class="jog" id="jogA" title="ドラッグで回すと再生位置が動きます"><div class="marker"></div><div class="center">A</div></div>
+    <div><div class="cueinfo" id="cueA">CUE: 未設定</div>
+    <div class="row"><button data-act="setcue" data-deck="A">● CUE設定（今の位置）</button></div>
+    <div class="row"><button data-act="gocue" data-deck="A">⏪ CUEへ戻る</button><button data-act="cueplay" data-deck="A">▶ CUEから再生</button></div>
+    <div class="small">円盤はドラッグで回して再生位置を微調整できます（1回転＝約3.6秒）。再生中に回すと一時止めて調整し、離すと再開します。</div></div></div>
+    <div class="row"><button class="primary" data-act="play" data-deck="A">▶ 再生 / 一時停止</button>
+    <button data-act="back" data-deck="A">⏮ 頭出し</button>
+    <span class="time" id="timeA">0:00 / 0:00</span></div>
+    <input class="seek" type="range" id="seekA" min="0" max="1000" value="0">
+    <div class="row"><label>音量</label><input class="vol" type="range" id="volA" min="0" max="100" value="100"></div>
+    <div class="small">曲は下の共通プレイリストから「Aへ」で読み込みます。</div>
+  </section>
+
+  <section class="deck b" id="deckB">
+    <h2>DECK B</h2>
+    <div class="now" id="nowB"><span class="badge">未読込</span>曲が入っていません</div>
+    <div class="ytbox" id="ytboxB"><div id="ytB"></div></div>
+    <audio id="audioB" controls></audio>
+    <div class="jogwrap"><div class="jog" id="jogB" title="ドラッグで回すと再生位置が動きます"><div class="marker"></div><div class="center">B</div></div>
+    <div><div class="cueinfo" id="cueB">CUE: 未設定</div>
+    <div class="row"><button data-act="setcue" data-deck="B">● CUE設定（今の位置）</button></div>
+    <div class="row"><button data-act="gocue" data-deck="B">⏪ CUEへ戻る</button><button data-act="cueplay" data-deck="B">▶ CUEから再生</button></div>
+    <div class="small">円盤はドラッグで回して再生位置を微調整できます（1回転＝約3.6秒）。再生中に回すと一時止めて調整し、離すと再開します。</div></div></div>
+    <div class="row"><button class="primary" data-act="play" data-deck="B">▶ 再生 / 一時停止</button>
+    <button data-act="back" data-deck="B">⏮ 頭出し</button>
+    <span class="time" id="timeB">0:00 / 0:00</span></div>
+    <input class="seek" type="range" id="seekB" min="0" max="1000" value="0">
+    <div class="row"><label>音量</label><input class="vol" type="range" id="volB" min="0" max="100" value="100"></div>
+    <div class="small">曲は下の共通プレイリストから「Bへ」で読み込みます。</div>
+  </section>
+</div>
+
+<section class="mixer">
+  <div><label>A &nbsp; クロスフェーダー &nbsp; B</label></div>
+  <input type="range" id="xfader" min="0" max="100" value="50">
+  <div class="row" style="justify-content:center"><label>マスター音量</label><input type="range" id="master" min="0" max="100" value="100" style="width:220px">
+  <button id="xToA">◀ Aへ寄せる</button><button id="xCenter">中央</button><button id="xToB">Bへ寄せる ▶</button></div>
+  <div class="small">つなぎ方：次の曲を空いてるデッキに入れて再生し、クロスフェーダーをゆっくり反対側へ動かすだけです。</div>
+</section>
+
+<section class="panel">
+  <h2>プレイリスト（A / B 共通）</h2>
+  <div class="row"><input type="text" id="addYtUrl" placeholder="YouTubeのURLを貼ってプレイリストに追加">
+  <input type="text" id="addYtTitle" placeholder="曲名（任意・空なら自動）" style="flex:.7">
+  <button id="addYtBtn">YouTube追加</button></div>
+  <div class="row"><label>ローカルファイル（複数可） <input type="file" id="addFiles" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" multiple></label>
+  <button id="clearList" class="warn">リスト全消し</button></div>
+  <ol id="playlist"></ol>
+  <div class="small">各曲の「Aへ」「Bへ」でデッキに読み込みます。名前変更は「名前」ボタンから。</div>
+  <h2 style="margin-top:18px">プリセット保存 / 読み込み</h2>
+  <div class="row">
+    <button id="exportJson">JSONで保存</button>
+    <button id="exportTxt">TXTで保存（曲名リスト）</button>
+    <label>JSONを読み込む <input type="file" id="importJson" accept=".json,application/json"></label>
+  </div>
+  <div class="small">YouTube曲はURLごと保存されるので、そのまま復元できます。ローカルファイルはファイル名だけ保存されます（ブラウザの制限で音声自体はJSONに入れられません）。次回開いたら、赤字の曲は同じファイルを選び直してください。そのままデッキに入れようとするとファイル選択が出ます。</div>
+</section>
+
+<section class="panel">
+  <h2>VRChatへ音を送るには（メモ）</h2>
+  <div class="small">このページ自体はPCのスピーカー／ヘッドホンへ音を出します。VRChatのマイクに載せたい場合は、仮想オーディオケーブル（VB-CABLE等）を入れて、ブラウザの出力先をケーブル入力にし、VRChatのマイクをケーブル出力に設定する形になります。手順は実際にやるときに一緒に確認しましょう。</div>
+</section>
+</div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let ytReady=false, pendingYT=[];
+const fileMap=new Map(); // itemId -> {url(objectURL), file}
+let playlist=[]; // {id,type:'youtube'|'local',title,videoId,url,fileName}
+let uid=1;
+const decks={
+ A:{type:null,item:null,yt:null,playing:false,dur:0,dragging:false,scrubPos:0,lastAngle:0,wasPlaying:false,lastSeek:0},
+ B:{type:null,item:null,yt:null,playing:false,dur:0,dragging:false,scrubPos:0,lastAngle:0,wasPlaying:false,lastSeek:0}
+};
+function getPos(k){
+ const d=decks[k];
+ if(d.type==="local") return $("audio"+k).currentTime||0;
+ if(d.type==="youtube"&&d.yt&&d.yt.getCurrentTime){ try{return d.yt.getCurrentTime()||0;}catch(e){return 0;} }
+ return 0;
+}
+function getDur(k){
+ const d=decks[k];
+ if(d.type==="local") return $("audio"+k).duration||0;
+ if(d.type==="youtube"&&d.yt&&d.yt.getDuration){ try{return d.yt.getDuration()||0;}catch(e){return 0;} }
+ return 0;
+}
+function setPos(k,t){
+ const dur=getDur(k); if(dur) t=Math.max(0,Math.min(dur-0.05,t)); else t=Math.max(0,t);
+ const d=decks[k];
+ if(d.type==="local"){ $("audio"+k).currentTime=t; }
+ if(d.type==="youtube"&&d.yt){ try{d.yt.seekTo(t,true);}catch(e){} }
+}
+function setJog(k,pos){ $("jog"+k).style.transform="rotate("+((pos*180)%360)+"deg)"; }
+function updateCue(k){
+ const d=decks[k], el=$("cue"+k);
+ if(d.item&&typeof d.item.cue==="number") el.textContent="CUE: "+fmt(d.item.cue);
+ else el.textContent="CUE: 未設定";
+}
+function parseYT(s){
+ if(!s) return null;
+ s=s.trim();
+ if(/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+ let m=s.match(/[?&]v=([A-Za-z0-9_-]{11})/)||s.match(/youtu\.be\/([A-Za-z0-9_-]{11})/)||s.match(/\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})/);
+ return m?m[1]:null;
+}
+function fmt(t){ if(!isFinite(t)||t<0)t=0; t=Math.floor(t); return Math.floor(t/60)+":"+String(t%60).padStart(2,"0"); }
+function crossGains(){
+ const x=Number($("xfader").value)/100; // 0=A only,1=B only
+ const a=Math.cos(x*Math.PI/2), b=Math.cos((1-x)*Math.PI/2);
+ return {a,b};
+}
+function applyVolumes(){
+ const {a,b}=crossGains(), master=Number($("master").value)/100;
+ const eff={A:a*Number($("volA").value)/100*master, B:b*Number($("volB").value)/100*master};
+ for(const k of ["A","B"]){
+   const d=decks[k];
+   if(d.type==="local"){ $("audio"+k).volume=Math.min(1,eff[k]); }
+   if(d.type==="youtube"&&d.yt&&d.yt.setVolume){ try{d.yt.setVolume(Math.round(eff[k]*100));}catch(e){} }
+ }
+}
+function setNow(k){
+ const d=decks[k], el=$("now"+k);
+ if(!d.item){ el.innerHTML='<span class="badge">未読込</span>曲が入っていません'; return; }
+ el.innerHTML='<span class="badge">'+(d.item.type==="youtube"?"YouTube":"ローカル")+'</span>'+escapeHtml(d.item.title);
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function onYouTubeIframeAPIReady(){
+ ytReady=true;
+ for(const k of ["A","B"]){
+   decks[k].yt=new YT.Player("yt"+k,{width:"100%",height:"100%",
+     playerVars:{playsinline:1,rel:0},
+     events:{onStateChange:e=>{
+       if(e.data===YT.PlayerState.PLAYING)decks[k].playing=true;
+       if(e.data===YT.PlayerState.PAUSED||e.data===YT.PlayerState.ENDED)decks[k].playing=false;
+     }}});
+ }
+ pendingYT.forEach(f=>f()); pendingYT=[];
+}
+window.onYouTubeIframeAPIReady=onYouTubeIframeAPIReady;
+function whenYT(fn){ if(ytReady&&decks.A.yt&&decks.B.yt) fn(); else pendingYT.push(fn); }
+function stopDeck(k){
+ const d=decks[k];
+ try{ $("audio"+k).pause(); }catch(e){}
+ if(d.yt&&d.yt.stopVideo){ try{d.yt.stopVideo();}catch(e){} }
+ d.playing=false;
+}
+function loadItem(k,item,fileObj){
+ const d=decks[k]; stopDeck(k);
+ d.item=item; d.type=item.type;
+ $("ytbox"+k).style.display=item.type==="youtube"?"block":"none";
+ $("audio"+k).style.display=item.type==="local"?"block":"none";
+ if(item.type==="youtube"){
+   whenYT(()=>{ if(typeof item.cue==="number") d.yt.cueVideoById({videoId:item.videoId,startSeconds:item.cue}); else d.yt.cueVideoById(item.videoId); applyVolumes(); });
+ }else{
+   let rec=fileObj||fileMap.get(item.id);
+   if(!rec){ // need file reselection
+     const inp=document.createElement("input"); inp.type="file"; inp.accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac";
+     inp.onchange=()=>{ if(inp.files[0]){ const url=URL.createObjectURL(inp.files[0]); fileMap.set(item.id,{url,file:inp.files[0]}); loadItem(k,item); } };
+     inp.click(); setNow(k); return;
+   }
+   const au=$("audio"+k); au.src=rec.url; au.load();
+   if(typeof item.cue==="number"){ const once=()=>{ try{au.currentTime=item.cue;}catch(e){} au.removeEventListener("loadedmetadata",once); }; au.addEventListener("loadedmetadata",once); }
+ }
+ setNow(k); updateCue(k); applyVolumes(); renderList();
+}
+function togglePlay(k){
+ const d=decks[k]; if(!d.item) return;
+ if(d.type==="local"){ const au=$("audio"+k); if(au.paused) au.play(); else au.pause(); }
+ if(d.type==="youtube"&&d.yt){ if(d.playing) d.yt.pauseVideo(); else d.yt.playVideo(); }
+ applyVolumes();
+}
+function seekDeck(k,ratio){
+ const d=decks[k];
+ if(d.type==="local"){ const au=$("audio"+k); if(au.duration) au.currentTime=ratio*au.duration; }
+ if(d.type==="youtube"&&d.yt&&d.yt.getDuration){ const dur=d.yt.getDuration(); if(dur) d.yt.seekTo(ratio*dur,true); }
+}
+function renderList(){
+ const ol=$("playlist"); ol.innerHTML="";
+ playlist.forEach((it,i)=>{
+   const li=document.createElement("li");
+   const missing=it.type==="local"&&!fileMap.has(it.id);
+   if(missing) li.className="missing";
+   li.innerHTML="<b>"+escapeHtml(it.title)+"</b> <span class='badge'>"+(it.type==="youtube"?"YouTube":"ローカル"+(missing?"・要再選択":""))+"</span> "+(typeof it.cue==="number"?"<span class='badge'>CUE "+fmt(it.cue)+"</span> ":"");
+   const mk=(label,fn)=>{ const b=document.createElement("button"); b.textContent=label; b.onclick=fn; li.appendChild(b); li.appendChild(document.createTextNode(" ")); };
+   mk("Aへ",()=>loadItem("A",it)); mk("Bへ",()=>loadItem("B",it));
+   mk("名前",()=>{ const t=prompt("曲名",it.title); if(t){it.title=t; renderList(); saveLocal();} });
+   mk("↑",()=>{ if(i>0){ [playlist[i-1],playlist[i]]=[playlist[i],playlist[i-1]]; renderList(); saveLocal(); }});
+   mk("↓",()=>{ if(i<playlist.length-1){ [playlist[i+1],playlist[i]]=[playlist[i],playlist[i+1]]; renderList(); saveLocal(); }});
+   mk("削除",()=>{ playlist=playlist.filter(x=>x.id!==it.id); renderList(); saveLocal(); });
+   ol.appendChild(li);
+ });
+}
+function saveLocal(){
+ try{ localStorage.setItem("browserDJ_playlist",JSON.stringify(playlist.map(({id,type,title,videoId,url,fileName,cue})=>({id,type,title,videoId,url,fileName,cue})))); }catch(e){}
+}
+function loadLocal(){
+ try{ const s=localStorage.getItem("browserDJ_playlist"); if(s){ playlist=JSON.parse(s); uid=Math.max(0,...playlist.map(x=>x.id||0))+1; } }catch(e){}
+}
+function addYT(url,title){
+ const vid=parseYT(url); if(!vid){ alert("YouTubeのURLから動画IDが取れませんでした"); return; }
+ playlist.push({id:uid++,type:"youtube",title:title||("YouTube: "+vid),videoId:vid,url:"https://www.youtube.com/watch?v="+vid});
+ renderList(); saveLocal();
+}
+function addLocalFiles(files){
+ for(const f of files){
+   const it={id:uid++,type:"local",title:f.name.replace(/\.[^.]+$/,""),fileName:f.name};
+   fileMap.set(it.id,{url:URL.createObjectURL(f),file:f}); playlist.push(it);
+ }
+ renderList(); saveLocal();
+}
+// events
+document.querySelectorAll("button[data-act]").forEach(b=>{
+ b.onclick=()=>{ const k=b.dataset.deck, act=b.dataset.act;
+   if(act==="play") togglePlay(k);
+   if(act==="back") seekDeck(k,0);
+   if(act==="setcue"){ const d=decks[k]; if(d.item){ d.item.cue=getPos(k); updateCue(k); renderList(); saveLocal(); } }
+   if(act==="gocue"){ const d=decks[k]; if(d.item&&typeof d.item.cue==="number"){ if(d.type==="local")$("audio"+k).pause(); if(d.type==="youtube"&&d.yt)d.yt.pauseVideo(); setPos(k,d.item.cue); } }
+   if(act==="cueplay"){ const d=decks[k]; if(d.item&&typeof d.item.cue==="number"){ setPos(k,d.item.cue); if(d.type==="local")$("audio"+k).play(); if(d.type==="youtube"&&d.yt)d.yt.playVideo(); applyVolumes(); } }
+ };
+});
+for(const k of ["A","B"]){
+ $("vol"+k).addEventListener("input",applyVolumes);
+ $("seek"+k).addEventListener("input",e=>seekDeck(k,Number(e.target.value)/1000));
+ const au=$("audio"+k);
+ au.addEventListener("timeupdate",()=>{ if(decks[k].type==="local"){ $("time"+k).textContent=fmt(au.currentTime)+" / "+fmt(au.duration); if(au.duration) $("seek"+k).value=Math.round(au.currentTime/au.duration*1000); if(!decks[k].dragging) setJog(k,au.currentTime); }});
+ au.addEventListener("play",()=>decks[k].playing=true); au.addEventListener("pause",()=>decks[k].playing=false);
+}
+// jog wheels
+for(const k of ["A","B"]){
+ const el=$("jog"+k), d=decks[k];
+ const angleOf=e=>{ const r=el.getBoundingClientRect(); return Math.atan2(e.clientY-(r.top+r.height/2), e.clientX-(r.left+r.width/2))*180/Math.PI; };
+ el.addEventListener("pointerdown",e=>{ if(!d.item) return; el.setPointerCapture(e.pointerId); d.dragging=true; d.lastAngle=angleOf(e); d.scrubPos=getPos(k); d.wasPlaying=d.playing||(d.type==="local"&&!$("audio"+k).paused); if(d.type==="local")$("audio"+k).pause(); if(d.type==="youtube"&&d.yt)try{d.yt.pauseVideo();}catch(err){} });
+ el.addEventListener("pointermove",e=>{ if(!d.dragging) return; const a=angleOf(e); let delta=a-d.lastAngle; if(delta>180)delta-=360; if(delta<-180)delta+=360; d.lastAngle=a; d.scrubPos=Math.max(0,d.scrubPos+delta*0.01); el.style.transform="rotate("+((d.scrubPos*180)%360)+"deg)"; const now=Date.now(); if(d.type==="local"||now-d.lastSeek>180){ d.lastSeek=now; setPos(k,d.scrubPos); } });
+ const end=()=>{ if(!d.dragging) return; d.dragging=false; setPos(k,d.scrubPos); if(d.wasPlaying){ if(d.type==="local")$("audio"+k).play(); if(d.type==="youtube"&&d.yt)try{d.yt.playVideo();}catch(err){} applyVolumes(); } };
+ el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
+}
+$("xfader").addEventListener("input",applyVolumes);
+$("master").addEventListener("input",applyVolumes);
+$("xToA").onclick=()=>{ $("xfader").value=0; applyVolumes(); };
+$("xToB").onclick=()=>{ $("xfader").value=100; applyVolumes(); };
+$("xCenter").onclick=()=>{ $("xfader").value=50; applyVolumes(); };
+$("addYtBtn").onclick=()=>{ addYT($("addYtUrl").value,$("addYtTitle").value.trim()); $("addYtUrl").value=""; $("addYtTitle").value=""; };
+$("addFiles").addEventListener("change",e=>addLocalFiles(e.target.files));
+$("clearList").onclick=()=>{ if(confirm("プレイリストを全部消しますか？")){ playlist=[]; renderList(); saveLocal(); }};
+setInterval(()=>{ for(const k of ["A","B"]){ const d=decks[k]; if(d.type==="youtube"&&d.yt&&d.yt.getCurrentTime){ try{ const cur=d.yt.getCurrentTime(),dur=d.yt.getDuration(); $("time"+k).textContent=fmt(cur)+" / "+fmt(dur); if(dur) $("seek"+k).value=Math.round(cur/dur*1000); if(!d.dragging) setJog(k,cur); }catch(e){} } } },500);
+function download(name,text,type){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+$("exportJson").onclick=()=>{ const data={app:"browser-dj",version:1,savedAt:new Date().toISOString(),playlist:playlist.map(({type,title,videoId,url,fileName,cue})=>({type,title,videoId,url,fileName,cue}))}; download("browser-dj-preset.json",JSON.stringify(data,null,2),"application/json"); };
+$("exportTxt").onclick=()=>{ download("browser-dj-playlist.txt",playlist.map((x,i)=>(i+1)+". "+x.title+(x.type==="youtube"?"\t"+x.url:"\t[local] "+(x.fileName||""))).join("\n"),"text/plain"); };
+$("importJson").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f)return; f.text().then(t=>{ try{ const d=JSON.parse(t); const arr=Array.isArray(d)?d:d.playlist; if(!Array.isArray(arr)) throw 0; playlist=arr.map(x=>({id:uid++,type:x.type==="youtube"?"youtube":"local",title:x.title||x.fileName||x.videoId||"無題",videoId:x.videoId||parseYT(x.url||""),url:x.url,fileName:x.fileName,cue:(typeof x.cue==="number"?x.cue:undefined)})); renderList(); saveLocal(); alert("プレイリストを読み込みました。ローカル曲はファイルの選び直しが必要です。"); }catch(err){ alert("JSONが読み込めませんでした"); } }); });
+loadLocal(); renderList(); applyVolumes();
+</script>
+</body>
+</html>
