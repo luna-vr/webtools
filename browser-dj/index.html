@@ -48,11 +48,19 @@ ol#playlist li.missing{color:#fca5a5}
 .jog .marker{position:absolute;left:50%;top:6%;width:5px;height:42%;margin-left:-2.5px;border-radius:3px;background:#fbbf24;transform-origin:50% 107%}
 .jog .center{position:absolute;inset:38%;border-radius:50%;background:#111318;border:1px solid #4b5568;display:flex;align-items:center;justify-content:center;font-weight:700;color:#cbd5e1}
 .cueinfo{font-size:13px;color:#fbbf24;min-height:20px}
+.wave{width:100%;height:64px;background:#0f1217;border:1px solid #2c323e;border-radius:8px;display:none;cursor:pointer;margin:6px 0}
+#xfader{-webkit-appearance:none;appearance:none;height:10px;border-radius:99px;outline:none;
+ background:linear-gradient(90deg,#4da3ff 0%,#4da3ff 42%,#8b93a3 50%,#ff7a59 58%,#ff7a59 100%)}
+#xfader::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:#e5e7eb;border:3px solid #111318;box-shadow:0 0 0 2px #9aa3af;cursor:pointer}
+#xfader::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#e5e7eb;border:3px solid #111318;box-shadow:0 0 0 2px #9aa3af;cursor:pointer}
+#xfader::-moz-range-track{height:10px;border-radius:99px;background:linear-gradient(90deg,#4da3ff 0%,#4da3ff 42%,#8b93a3 50%,#ff7a59 58%,#ff7a59 100%)}
+.xlabels{display:flex;justify-content:space-between;width:min(680px,92%);margin:0 auto;font-weight:700}
+.xlabels .xa{color:#4da3ff}.xlabels .xb{color:#ff7a59}
 </style>
 </head>
 <body>
 <header class="wrap" style="padding-bottom:0">
-<h1>Browser DJ <span class="small">v1.2 / ジョグ＋CUE対応・プレイリストはA/B共通</span></h1>
+<h1>Browser DJ <span class="small">v1.3 / ジョグ＋CUE＋波形（ローカル曲）・クロスフェーダー色修正</span></h1>
 <div class="sub">左右2デッキ（A / B）＋クロスフェーダー。曲は YouTube（埋め込み可の動画のみ）か、手元の mp3 / wav などから読み込めます。<br>
 ※ YouTubeの音は埋め込みプレーヤーの中で鳴るため、音量と再生位置しか操作できません。エフェクトはローカルファイル専用として後から追加できます。</div>
 </header>
@@ -72,6 +80,7 @@ ol#playlist li.missing{color:#fca5a5}
     <div class="row"><button class="primary" data-act="play" data-deck="A">▶ 再生 / 一時停止</button>
     <button data-act="back" data-deck="A">⏮ 頭出し</button>
     <span class="time" id="timeA">0:00 / 0:00</span></div>
+    <canvas class="wave" id="waveA" width="640" height="64" title="波形（ローカル曲のみ）クリックでその位置へ"></canvas>
     <input class="seek" type="range" id="seekA" min="0" max="1000" value="0">
     <div class="row"><label>音量</label><input class="vol" type="range" id="volA" min="0" max="100" value="100"></div>
     <div class="small">曲は下の共通プレイリストから「Aへ」で読み込みます。</div>
@@ -90,6 +99,7 @@ ol#playlist li.missing{color:#fca5a5}
     <div class="row"><button class="primary" data-act="play" data-deck="B">▶ 再生 / 一時停止</button>
     <button data-act="back" data-deck="B">⏮ 頭出し</button>
     <span class="time" id="timeB">0:00 / 0:00</span></div>
+    <canvas class="wave" id="waveB" width="640" height="64" title="波形（ローカル曲のみ）クリックでその位置へ"></canvas>
     <input class="seek" type="range" id="seekB" min="0" max="1000" value="0">
     <div class="row"><label>音量</label><input class="vol" type="range" id="volB" min="0" max="100" value="100"></div>
     <div class="small">曲は下の共通プレイリストから「Bへ」で読み込みます。</div>
@@ -97,7 +107,7 @@ ol#playlist li.missing{color:#fca5a5}
 </div>
 
 <section class="mixer">
-  <div><label>A &nbsp; クロスフェーダー &nbsp; B</label></div>
+  <div class="xlabels"><span class="xa">A（青）</span><span>クロスフェーダー</span><span class="xb">B（オレンジ）</span></div>
   <input type="range" id="xfader" min="0" max="100" value="50">
   <div class="row" style="justify-content:center"><label>マスター音量</label><input type="range" id="master" min="0" max="100" value="100" style="width:220px">
   <button id="xToA">◀ Aへ寄せる</button><button id="xCenter">中央</button><button id="xToB">Bへ寄せる ▶</button></div>
@@ -159,6 +169,33 @@ function setPos(k,t){
  if(d.type==="youtube"&&d.yt){ try{d.yt.seekTo(t,true);}catch(e){} }
 }
 function setJog(k,pos){ $("jog"+k).style.transform="rotate("+((pos*180)%360)+"deg)"; }
+const waveCache=new Map(); // itemId -> peaks array
+let actx=null;
+async function computePeaks(item){
+ if(waveCache.has(item.id)) return waveCache.get(item.id);
+ const rec=fileMap.get(item.id); if(!rec||!rec.file) return null;
+ try{
+   actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+   const buf=await rec.file.arrayBuffer();
+   const audio=await actx.decodeAudioData(buf.slice(0));
+   const ch=audio.getChannelData(0), N=480, peaks=new Array(N).fill(0);
+   const block=Math.max(1,Math.floor(ch.length/N));
+   for(let i=0;i<N;i++){ let m=0; const start=i*block; for(let j=0;j<block;j+=Math.max(1,Math.floor(block/64))){ const v=Math.abs(ch[start+j]||0); if(v>m)m=v; } peaks[i]=m; }
+   waveCache.set(item.id,peaks); return peaks;
+ }catch(e){ return null; }
+}
+function drawWave(k){
+ const d=decks[k], cv=$("wave"+k); if(!d.item||d.type!=="local") return;
+ const peaks=waveCache.get(d.item.id); if(!peaks) return;
+ const ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
+ ctx.clearRect(0,0,W,H); ctx.fillStyle="#0f1217"; ctx.fillRect(0,0,W,H);
+ const dur=getDur(k), pos=getPos(k), played=dur?pos/dur:0;
+ const color=k==="A"?"#4da3ff":"#ff7a59";
+ const bw=W/peaks.length;
+ for(let i=0;i<peaks.length;i++){ const x=i*bw, h=Math.max(1,peaks[i]*(H-6)); ctx.fillStyle=(i/peaks.length<=played)?"#e5e7eb":color; ctx.fillRect(x,(H-h)/2,Math.max(1,bw-0.5),h); }
+ if(typeof d.item.cue==="number"&&dur){ ctx.fillStyle="#fbbf24"; ctx.fillRect(d.item.cue/dur*W-1,0,2,H); }
+ if(dur){ ctx.fillStyle="#ffffff"; ctx.fillRect(played*W-0.5,0,1,H); }
+}
 function updateCue(k){
  const d=decks[k], el=$("cue"+k);
  if(d.item&&typeof d.item.cue==="number") el.textContent="CUE: "+fmt(d.item.cue);
@@ -217,6 +254,7 @@ function loadItem(k,item,fileObj){
  d.item=item; d.type=item.type;
  $("ytbox"+k).style.display=item.type==="youtube"?"block":"none";
  $("audio"+k).style.display=item.type==="local"?"block":"none";
+ $("wave"+k).style.display=item.type==="local"?"block":"none";
  if(item.type==="youtube"){
    whenYT(()=>{ if(typeof item.cue==="number") d.yt.cueVideoById({videoId:item.videoId,startSeconds:item.cue}); else d.yt.cueVideoById(item.videoId); applyVolumes(); });
  }else{
@@ -228,6 +266,7 @@ function loadItem(k,item,fileObj){
    }
    const au=$("audio"+k); au.src=rec.url; au.load();
    if(typeof item.cue==="number"){ const once=()=>{ try{au.currentTime=item.cue;}catch(e){} au.removeEventListener("loadedmetadata",once); }; au.addEventListener("loadedmetadata",once); }
+   computePeaks(item).then(()=>drawWave(k));
  }
  setNow(k); updateCue(k); applyVolumes(); renderList();
 }
@@ -281,7 +320,7 @@ document.querySelectorAll("button[data-act]").forEach(b=>{
  b.onclick=()=>{ const k=b.dataset.deck, act=b.dataset.act;
    if(act==="play") togglePlay(k);
    if(act==="back") seekDeck(k,0);
-   if(act==="setcue"){ const d=decks[k]; if(d.item){ d.item.cue=getPos(k); updateCue(k); renderList(); saveLocal(); } }
+   if(act==="setcue"){ const d=decks[k]; if(d.item){ d.item.cue=getPos(k); updateCue(k); drawWave(k); renderList(); saveLocal(); } }
    if(act==="gocue"){ const d=decks[k]; if(d.item&&typeof d.item.cue==="number"){ if(d.type==="local")$("audio"+k).pause(); if(d.type==="youtube"&&d.yt)d.yt.pauseVideo(); setPos(k,d.item.cue); } }
    if(act==="cueplay"){ const d=decks[k]; if(d.item&&typeof d.item.cue==="number"){ setPos(k,d.item.cue); if(d.type==="local")$("audio"+k).play(); if(d.type==="youtube"&&d.yt)d.yt.playVideo(); applyVolumes(); } }
  };
@@ -290,7 +329,7 @@ for(const k of ["A","B"]){
  $("vol"+k).addEventListener("input",applyVolumes);
  $("seek"+k).addEventListener("input",e=>seekDeck(k,Number(e.target.value)/1000));
  const au=$("audio"+k);
- au.addEventListener("timeupdate",()=>{ if(decks[k].type==="local"){ $("time"+k).textContent=fmt(au.currentTime)+" / "+fmt(au.duration); if(au.duration) $("seek"+k).value=Math.round(au.currentTime/au.duration*1000); if(!decks[k].dragging) setJog(k,au.currentTime); }});
+ au.addEventListener("timeupdate",()=>{ if(decks[k].type==="local"){ $("time"+k).textContent=fmt(au.currentTime)+" / "+fmt(au.duration); if(au.duration) $("seek"+k).value=Math.round(au.currentTime/au.duration*1000); if(!decks[k].dragging) setJog(k,au.currentTime); drawWave(k); }});
  au.addEventListener("play",()=>decks[k].playing=true); au.addEventListener("pause",()=>decks[k].playing=false);
 }
 // jog wheels
@@ -302,6 +341,7 @@ for(const k of ["A","B"]){
  const end=()=>{ if(!d.dragging) return; d.dragging=false; setPos(k,d.scrubPos); if(d.wasPlaying){ if(d.type==="local")$("audio"+k).play(); if(d.type==="youtube"&&d.yt)try{d.yt.playVideo();}catch(err){} applyVolumes(); } };
  el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
 }
+for(const k of ["A","B"]){ $("wave"+k).addEventListener("click",e=>{ const d=decks[k]; if(d.type!=="local")return; const r=e.target.getBoundingClientRect(); const dur=getDur(k); if(dur) setPos(k,(e.clientX-r.left)/r.width*dur); }); }
 $("xfader").addEventListener("input",applyVolumes);
 $("master").addEventListener("input",applyVolumes);
 $("xToA").onclick=()=>{ $("xfader").value=0; applyVolumes(); };
