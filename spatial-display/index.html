@@ -184,7 +184,7 @@
       </div>
     </div>
     <div id="toast" role="status"></div>
-    <div id="hint">顔を動かすと回り込んで見えます。設定はダブルタップ／長押しで開きます。</div>
+    <div id="hint">傾いた画面面が立体物を斜めに横切り、頭は手前・足は奥にあります。顔を動かすと回り込んで見えます。設定はダブルタップ／長押しで開きます。</div>
     <div id="pip"><video id="cam" playsinline muted></video><div id="faceRect"></div></div>
   </section>
 
@@ -212,8 +212,8 @@
         <input id="sens" type="range" min="0.3" max="2.2" step="0.1" value="1">
       </div>
       <div class="slider">
-        <label for="barH">上の黒帯の高さ <output id="barOut">13%</output></label>
-        <input id="barH" type="range" min="0" max="22" step="1" value="13">
+        <label for="barH">上の黒帯の高さ <output id="barOut">20%</output></label>
+        <input id="barH" type="range" min="0" max="30" step="1" value="20">
       </div>
     </div>
 
@@ -224,7 +224,7 @@
     </div>
 
     <p id="note">
-      本家（ELF-MN1）のレビューでは、箱の中をのぞく表示ではなく、机の上に実在するように立って見え、顔を動かすと側面や上面が見えて目が合う、とされています。視聴範囲は30〜80cm・上下左右±25°なので、この試作も視点の動きをその範囲に収め、足元を地面に接地させています。上の黒帯に立体物が重なって見える部分は、手前に飛び出して感じられます。本家は微細なレンズで左右の目に別々の映像を届けますが、スマホの画面にはそのレンズがないため、両眼の視差までは再現できず、視点移動の視差で近づけています。カメラ映像は端末内だけで処理され、送信・保存はされません。<br>
+      ディスプレイ面は机に対して斜めに傾き、立体物は画面に垂直ではなく、重力に対してまっすぐ立って水平な机に接地しています。そのため画面の面が立体物の腰あたりを斜めに横切り、頭側は画面より手前、足側は画面より奥になります。顔を動かすと、手前にある部分と奥にある部分で画面枠に対するずれ方が逆向きになり、上の黒帯に重なる頭側は手前に飛び出して感じられます。視聴範囲は本家（ELF-MN1）と同じく上下左右±25°程度に収めています。本家は微細なレンズで左右の目に別々の映像を届けますが、スマホの画面にはそのレンズがないため、両眼の視差までは再現できず、視点移動の視差で近づけています。カメラ映像は端末内だけで処理され、送信・保存はされません。<br>
       参考: <a href="https://www.moguravr.com/elf-mn1-review/" target="_blank" rel="noopener">MoguLive 実機体験レポ</a> /
       <a href="https://av.watch.impress.co.jp/docs/topic/2152028.html" target="_blank" rel="noopener">AV Watch 体験レポート</a> /
       <a href="https://www.sony.jp/spatial-reality-display/products/ELF-MN1/spec/" target="_blank" rel="noopener">ソニー公式仕様</a>
@@ -268,19 +268,22 @@ function initApp() {
   });
 
   /* ================= state =================
-     The real display keeps the object standing still on the desk and
-     re-renders it from wherever the viewer's eyes are, within about
-     +/-25 degrees and 30-80cm. So the camera gently orbits a stable,
-     centered object instead of swinging a window projection around. */
+     The display plane leans back diagonally while the object stands
+     upright against gravity on the horizontal desk, so the plane slices
+     through the object's waist: head in front of the screen, feet
+     behind it. The camera is the viewer's eye moving within about
+     +/-25 degrees; the display frame and object stay fixed, so the
+     in-front and behind parts shift in opposite directions against
+     the frame, as they do on the real device. */
   var mode = "demo";               // demo | face | drag | tilt
-  var BASE_EL = 0.12;              // viewer slightly above, display tilted up
+  var BASE_EL = 0.30;              // viewer above, looking down at the tilted panel
   var MAX_AZ = 0.44;               // ~25 degrees, the real viewing range
   var view = { az: 0, el: BASE_EL, dist: 1 };        // smoothed
   var viewTarget = { az: 0, el: BASE_EL, dist: 1 };
   var sensitivity = 1;
-  var barFrac = 0.13;              // top black band, fraction of screen height
+  var barFrac = 0.20;              // top black band, fraction of panel height
   var currentObj = "robot";
-  var baseRadius = 3.9, targetY = -0.05, aspect = 1;
+  var baseRadius = 3.9, targetY = 0.04, aspect = 1;
 
   function showHint(text) {
     hintEl.textContent = text;
@@ -301,7 +304,7 @@ function initApp() {
   }
   function setView(az, el, dist) {
     viewTarget.az = clamp(az, -MAX_AZ * 1.1, MAX_AZ * 1.1);
-    viewTarget.el = clamp(el, -0.06, 0.45);
+    viewTarget.el = clamp(el, 0.02, 0.62);
     viewTarget.dist = clamp(dist, 0.82, 1.18);
   }
 
@@ -417,32 +420,169 @@ function initApp() {
   contactShadow.position.y = GROUND_Y + 0.003;
   scene.add(contactShadow);
 
-  /* ---------- top black band (letterbox) ----------
-     A screen-fixed black plane placed behind the object but in front of
-     the backdrop. Where the object rises into the band it occludes the
-     black, so that part reads as popping out in front of the frame --
-     the stereoscopic framing trick. Height is adjustable. */
+  /* ---------- the tilted display panel ----------
+     The panel leans back ~38 degrees from vertical, its bottom edge on
+     the desk in front of the object's feet and its top edge far behind
+     the object's head. The plane passes through the object at waist
+     height (y = -0.25 at z = 0): everything above that slice is on the
+     viewer's side of the glass, everything below is behind it. The
+     glass is a translucent sheet, so depth testing alone splits the
+     object -- the head occludes the glass and stays vivid, the legs
+     are seen through it and washed pale, and the tint boundary curves
+     diagonally across the body where the plane cuts it. The black
+     band sits on the panel behind the head, so the head pops out in
+     front of it. Easel rails and back posts outline the wedge profile
+     from the side, like the hand-drawn sketch. */
+  var TILT = 0.66;                                  // panel lean, rad from vertical
+  var PANEL_BOTTOM_Y = GROUND_Y + 0.02, PANEL_TOP_Y = 1.12;
+  var PANEL_H = (PANEL_TOP_Y - PANEL_BOTTOM_Y) / Math.cos(TILT);
+  var SLICE_Y = -0.25;                              // plane crosses z=0 here
+  var panelCenterY = (PANEL_TOP_Y + PANEL_BOTTOM_Y) / 2;
+  var panelCenterZ = -(panelCenterY - SLICE_Y) * Math.tan(TILT);
+  var panelBottomZ = -(PANEL_BOTTOM_Y - SLICE_Y) * Math.tan(TILT);
+  var panelTopZ = -(PANEL_TOP_Y - SLICE_Y) * Math.tan(TILT);
+  var panelW = 2.4;
+
+  var displayGroup = new THREE.Group();
+  displayGroup.position.set(0, panelCenterY, panelCenterZ);
+  displayGroup.rotation.x = -TILT;                  // top edge away, face up toward viewer
+  scene.add(displayGroup);
+
+  var glassTex = makeTex(512, 512, function (g, w, h) {
+    g.fillStyle = "rgba(168,203,224,0.16)";
+    g.fillRect(0, 0, w, h);
+    var shade = g.createLinearGradient(0, 0, 0, h);
+    shade.addColorStop(0, "rgba(255,255,255,0.05)");
+    shade.addColorStop(1, "rgba(64,94,120,0.13)");
+    g.fillStyle = shade; g.fillRect(0, 0, w, h);
+    // diagonal sheen streaks so the sheet reads as a slanted surface
+    g.save();
+    g.translate(w / 2, h / 2); g.rotate(-0.52);
+    var sheen = g.createLinearGradient(-w * 0.42, 0, w * 0.1, 0);
+    sheen.addColorStop(0, "rgba(255,255,255,0)");
+    sheen.addColorStop(0.55, "rgba(255,255,255,0.20)");
+    sheen.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = sheen; g.fillRect(-w * 0.42, -h, w * 0.52, h * 2);
+    var sheen2 = g.createLinearGradient(w * 0.16, 0, w * 0.34, 0);
+    sheen2.addColorStop(0, "rgba(255,255,255,0)");
+    sheen2.addColorStop(0.5, "rgba(255,255,255,0.10)");
+    sheen2.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = sheen2; g.fillRect(w * 0.16, -h, w * 0.18, h * 2);
+    g.restore();
+    g.strokeStyle = "rgba(255,255,255,0.38)"; g.lineWidth = 3;
+    g.strokeRect(9, 9, w - 18, h - 18);
+  });
+  var glass = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      map: glassTex, transparent: true, depthWrite: false,
+      side: THREE.DoubleSide, fog: false
+    })
+  );
+  glass.renderOrder = 20;
+  displayGroup.add(glass);
+
   var blackBar = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
     new THREE.MeshBasicMaterial({ color: 0x030405, fog: false })
   );
-  scene.add(blackBar);
-  var _fwd = new THREE.Vector3(), _up = new THREE.Vector3(), _tgt = new THREE.Vector3();
-  function placeBlackBar() {
-    blackBar.visible = barFrac > 0.002;
-    if (!blackBar.visible) return;
-    _tgt.set(0, targetY, 0);
-    var dist = camera.position.distanceTo(_tgt) + 1.15; // behind the object
-    _fwd.copy(_tgt).sub(camera.position).normalize();
-    _up.setFromMatrixColumn(camera.matrixWorld, 1);
-    var halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist;
-    var barH = 2 * halfH * barFrac;
-    blackBar.position.copy(camera.position)
-      .addScaledVector(_fwd, dist)
-      .addScaledVector(_up, halfH - barH / 2);
-    blackBar.quaternion.copy(camera.quaternion);
-    blackBar.scale.set(2 * halfH * aspect * 1.06, barH, 1);
+  blackBar.position.z = -0.015;                     // on the panel, behind the head
+  displayGroup.add(blackBar);
+
+  var bezelMat = new THREE.MeshStandardMaterial({ color: 0x1d2836, roughness: 0.35, metalness: 0.55 });
+  var glowEdgeMat = new THREE.MeshBasicMaterial({
+    color: 0x7fdcff, transparent: true, opacity: 0.5, fog: false
+  });
+  var unitBox = new THREE.BoxGeometry(1, 1, 1);
+  function panelBar(mat) {
+    var m = new THREE.Mesh(unitBox, mat);
+    m.castShadow = true;
+    displayGroup.add(m);
+    return m;
   }
+  var bezelTop = panelBar(bezelMat), bezelBottom = panelBar(bezelMat);
+  var bezelLeft = panelBar(bezelMat), bezelRight = panelBar(bezelMat);
+  var glowTop = panelBar(glowEdgeMat), glowBottom = panelBar(glowEdgeMat);
+  var glowLeft = panelBar(glowEdgeMat), glowRight = panelBar(glowEdgeMat);
+  [glowTop, glowBottom, glowLeft, glowRight].forEach(function (m) { m.castShadow = false; });
+
+  // glowing slice ring where the plane cuts the object, in the plane itself
+  var sliceRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1, 0.02, 10, 72),
+    new THREE.MeshBasicMaterial({
+      color: 0x63e6ff, transparent: true, opacity: 0.42,
+      depthWrite: false, fog: false
+    })
+  );
+  sliceRing.position.set(0,
+    (SLICE_Y - panelCenterY) * Math.cos(TILT) - (0 - panelCenterZ) * Math.sin(TILT),
+    0.006);
+  sliceRing.renderOrder = 21;
+  displayGroup.add(sliceRing);
+
+  // easel stand: desk rails + vertical back posts forming the wedge outline
+  var beamMat = new THREE.MeshStandardMaterial({ color: 0x2a3646, roughness: 0.4, metalness: 0.6 });
+  var unitCyl = new THREE.CylinderGeometry(1, 1, 1, 14);
+  function makeBeam() {
+    var m = new THREE.Mesh(unitCyl, beamMat);
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  }
+  var railL = makeBeam(), railR = makeBeam();       // bottom-front to bottom-back, on the desk
+  var postL = makeBeam(), postR = makeBeam();       // desk up to the panel's top corners
+  var crossBack = makeBeam();                       // between the back posts at desk level
+  var _dir = new THREE.Vector3(), _mid = new THREE.Vector3(), _upAxis = new THREE.Vector3(0, 1, 0);
+  function setBeam(mesh, ax, ay, az, bx, by, bz, r) {
+    _dir.set(bx - ax, by - ay, bz - az);
+    var len = _dir.length();
+    _mid.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    mesh.position.copy(_mid);
+    mesh.quaternion.setFromUnitVectors(_upAxis, _dir.normalize());
+    mesh.scale.set(r, len, r);
+  }
+  var pads = [];
+  for (var pi = 0; pi < 4; pi++) {
+    var pad = new THREE.Mesh(unitCyl, beamMat);
+    pad.receiveShadow = true;
+    scene.add(pad); pads.push(pad);
+  }
+
+  function updateBlackBar() {
+    var barH = PANEL_H * barFrac;
+    blackBar.visible = barFrac > 0.002;
+    blackBar.scale.set(panelW, Math.max(barH, 0.001), 1);
+    blackBar.position.y = PANEL_H / 2 - barH / 2;
+  }
+  function layoutPanel(w) {
+    panelW = w;
+    var hw = w / 2, hh = PANEL_H / 2, bez = 0.055;
+    glass.scale.set(w, PANEL_H, 1);
+    bezelTop.scale.set(w + bez, bez, 0.05);    bezelTop.position.set(0, hh, 0);
+    bezelBottom.scale.set(w + bez, bez, 0.05); bezelBottom.position.set(0, -hh, 0);
+    bezelLeft.scale.set(bez, PANEL_H, 0.05);   bezelLeft.position.set(-hw, 0, 0);
+    bezelRight.scale.set(bez, PANEL_H, 0.05);  bezelRight.position.set(hw, 0, 0);
+    var gi = 0.04, gt = 0.013;
+    glowTop.scale.set(w - gi * 2, gt, 0.01);    glowTop.position.set(0, hh - gi, 0.028);
+    glowBottom.scale.set(w - gi * 2, gt, 0.01); glowBottom.position.set(0, -hh + gi, 0.028);
+    glowLeft.scale.set(gt, PANEL_H - gi * 2, 0.01);  glowLeft.position.set(-hw + gi, 0, 0.028);
+    glowRight.scale.set(gt, PANEL_H - gi * 2, 0.01); glowRight.position.set(hw - gi, 0, 0.028);
+    updateBlackBar();
+    // stand geometry in world space, following the panel corners
+    setBeam(railL, -hw, PANEL_BOTTOM_Y, panelBottomZ, -hw, PANEL_BOTTOM_Y, panelTopZ, 0.026);
+    setBeam(railR,  hw, PANEL_BOTTOM_Y, panelBottomZ,  hw, PANEL_BOTTOM_Y, panelTopZ, 0.026);
+    setBeam(postL, -hw, PANEL_BOTTOM_Y, panelTopZ, -hw, PANEL_TOP_Y, panelTopZ, 0.026);
+    setBeam(postR,  hw, PANEL_BOTTOM_Y, panelTopZ,  hw, PANEL_TOP_Y, panelTopZ, 0.026);
+    setBeam(crossBack, -hw, PANEL_BOTTOM_Y, panelTopZ, hw, PANEL_BOTTOM_Y, panelTopZ, 0.02);
+    var padPos = [
+      [-hw, panelBottomZ], [hw, panelBottomZ], [-hw, panelTopZ], [hw, panelTopZ]
+    ];
+    pads.forEach(function (pad, i) {
+      pad.position.set(padPos[i][0], GROUND_Y + 0.014, padPos[i][1]);
+      pad.scale.set(0.075, 0.028, 0.075);
+    });
+  }
+  layoutPanel(panelW);
 
   /* ================= objects ================= */
   var objects = {};
@@ -537,7 +677,7 @@ function initApp() {
       // eye contact: the head turns to face wherever the viewer is,
       // the moment reviewers singled out on the real device
       head.rotation.y = clamp(view.az * 0.9, -0.55, 0.55);
-      head.rotation.x = clamp(-(view.el - 0.02) * 0.75, -0.35, 0.25);
+      head.rotation.x = clamp(-(view.el - 0.10) * 0.7, -0.38, 0.22);
       armR.rotation.z = 0.35 + Math.sin(t * 2.2) * 0.45 - 0.9; // waving
       armR.rotation.x = Math.sin(t * 2.2) * 0.15;
       armL.rotation.z = -0.35 + Math.sin(t * 1.6 + 1) * 0.12;
@@ -697,13 +837,14 @@ function initApp() {
   objects.planet = buildPlanet();
   Object.keys(objects).forEach(function (k) { objRoot.add(objects[k]); });
 
-  /* Placement: feet/base on the ground plane, object large and centered,
-     top reaching into the black band so it pops in front of it.
-     scale, rootY, contact-shadow width */
+  /* Placement: feet/base on the horizontal ground plane, object upright
+     against gravity and centered so the tilted panel slices its waist,
+     head in front of the glass and overlapping the black band.
+     scale, rootY, contact-shadow width, slice-ring radius */
   var placement = {
-    robot:   { s: 1.12, y: GROUND_Y + 0.805 * 1.12, shadow: 1.25 },
-    crystal: { s: 1.34, y: GROUND_Y + 0.70 * 1.34,  shadow: 1.9 },
-    planet:  { s: 1.42, y: 0.42,                   shadow: 1.5 }
+    robot:   { s: 1.12, y: GROUND_Y + 0.805 * 1.12, shadow: 1.25, ring: 0.44 },
+    crystal: { s: 1.34, y: GROUND_Y + 0.70 * 1.34,  shadow: 1.9,  ring: 0.58 },
+    planet:  { s: 1.42, y: 0.42,                   shadow: 1.5,  ring: 0.34 }
   };
   var accentByObj = { robot: 0xffc9a8, crystal: 0x9fdcff, planet: 0xffe2b4 };
   function selectObject(name) {
@@ -713,6 +854,7 @@ function initApp() {
     objRoot.scale.setScalar(p.s);
     objRoot.position.set(0, p.y, 0);
     contactShadow.scale.set(p.shadow, p.shadow * 0.72, 1);
+    sliceRing.scale.set(p.ring, p.ring, 1);
     rim.color.setHex(accentByObj[name]);
     document.querySelectorAll(".chip").forEach(function (chip) {
       chip.setAttribute("aria-pressed", chip.dataset.obj === name ? "true" : "false");
@@ -730,24 +872,29 @@ function initApp() {
     aspect = w / h;
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    // Frame like the real device: object fills the height, feet near the
-    // bottom edge, sides may clip at the display edge like a diorama.
-    var halfH = clamp(0.62 / aspect, 1.38, 1.6);
+    // Frame the whole tilted panel with the desk in front of it: panel
+    // top and the grounded feet both in view, panel width following the
+    // viewport like a real screen (narrow in portrait, wide in landscape).
+    var halfH = clamp(0.78 / aspect, 1.38, 1.58);
     baseRadius = halfH / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    targetY = GROUND_Y + 0.62 * halfH;
+    targetY = 0.04;
+    layoutPanel(clamp(halfH * aspect * 2 * 0.92, 1.15, 3.35));
   }
   window.addEventListener("resize", resize);
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
   resize();
 
   function updateCamera() {
+    // The eye moves, the tilted panel and the upright object do not:
+    // world up stays image up, so the object always stands vertical
+    // while the panel is seen obliquely, leaning away.
     var r = baseRadius * view.dist;
     camera.position.set(
       Math.sin(view.az) * Math.cos(view.el) * r,
       targetY + Math.sin(view.el) * r,
-      Math.cos(view.az) * Math.cos(view.el) * r
+      -0.05 + Math.cos(view.az) * Math.cos(view.el) * r
     );
-    camera.lookAt(0, targetY, 0);
+    camera.lookAt(0, targetY, -0.05);
     camera.updateMatrixWorld();
   }
 
@@ -825,7 +972,7 @@ function initApp() {
     if (mode !== "drag") {
       setMode("drag");
       setStatus("ドラッグで視点移動中");
-      showHint("ドラッグした方向へ回り込む視点になります。「デモ」で自動再生、「カメラで顔追跡を開始」で顔の動きに連動します。");
+      showHint("ドラッグした方向へ回り込む視点になります。画面より手前の頭と、奥の足では、枠に対するずれ方が逆向きになります。");
     }
     setView(nx * 0.95 * sensitivity, BASE_EL - ny * 0.55 * sensitivity, 1);
   }
@@ -835,7 +982,7 @@ function initApp() {
     stopCamera();
     setMode("demo");
     setStatus("デモ再生中");
-    showHint("視点がゆっくり回り込んでいます。画面をドラッグするか、カメラで顔追跡を開始してみてください。");
+    showHint("傾いた画面面が立体物を斜めに横切り、頭は手前・足は奥にあります。視点がゆっくり回り込んでいます。");
   });
 
   var tiltBase = null;
@@ -990,7 +1137,7 @@ function initApp() {
       calib = null; lastFace = null;
       setMode("face");
       setStatus("顔を探しています…");
-      showHint("顔を左右・上下に動かすと、机の上の立体物を回り込んで見るように側面や上面が見えます。近づくと少し大きく見えます。");
+      showHint("顔を左右・上下に動かすと、画面より手前の頭と奥の足が逆向きにずれて、傾いた画面面を横切る立体感が見えます。近づくと少し大きく見えます。");
       var start = ("FaceDetector" in window)
         ? Promise.resolve().then(startNativeDetector)
         : startMediaPipe();
@@ -1052,6 +1199,7 @@ function initApp() {
   barInput.addEventListener("input", function () {
     barFrac = parseInt(barInput.value, 10) / 100;
     document.getElementById("barOut").textContent = barInput.value + "%";
+    updateBlackBar();
   });
   darkChk.addEventListener("change", function () {
     var dark = darkChk.checked;
@@ -1116,7 +1264,6 @@ function initApp() {
     eyeDot.style.top = (50 - (view.el - BASE_EL) * 90) + "%";
 
     updateCamera();
-    placeBlackBar();
     renderer.render(scene, camera);
   }
   selectObject("robot");
