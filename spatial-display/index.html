@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
-<title>空間再現ディスプレイ試作</title>
+<title>スマホ立体ディスプレイ</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; }
   body {
     margin: 0;
     font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
-    background: #0b0e13;
+    background: #10141a;
     color: #eef2f7;
     overflow: hidden;
     padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
@@ -21,14 +21,20 @@
   button { min-height: 40px; cursor: pointer; }
   #app { display: flex; flex-direction: column; height: 100%; height: 100dvh; }
 
-  /* ---------- stage ---------- */
+  /* ---------- stage: the display itself ---------- */
   #stage {
     position: relative;
     flex: 1 1 auto;
     min-height: 0;
-    background: radial-gradient(120% 90% at 50% 30%, #18202c 0%, #0b0e13 70%);
+    background: #a9bccb;
     touch-action: none;
     overflow: hidden;
+  }
+  /* slim bezel line: the boundary between the real room and the content,
+     which reviews of the real device say strengthens the 3D feel */
+  #stage::after {
+    content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+    box-shadow: inset 0 0 0 1px rgba(10, 16, 24, .28), inset 0 0 42px rgba(10, 16, 24, .14);
   }
   #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .hud {
@@ -38,15 +44,15 @@
   }
   #status {
     display: inline-flex; align-items: center; gap: 7px;
-    background: rgba(10, 14, 20, .72); border: 1px solid rgba(255,255,255,.14);
+    background: rgba(8, 11, 16, .78); border: 1px solid rgba(255,255,255,.16);
     border-radius: 999px; padding: 7px 12px; font-size: 12.5px; font-weight: 600;
-    backdrop-filter: blur(6px); max-width: 72%;
+    color: #eef2f7; backdrop-filter: blur(6px); max-width: 72%;
   }
   #statusDot { width: 8px; height: 8px; border-radius: 50%; background: #ffb454; flex: none; }
   #status.live #statusDot { background: #3ddc97; box-shadow: 0 0 8px #3ddc97; }
   #status.err #statusDot { background: #ff6b6b; }
   #eyeBox {
-    background: rgba(10, 14, 20, .72); border: 1px solid rgba(255,255,255,.14);
+    background: rgba(8, 11, 16, .78); border: 1px solid rgba(255,255,255,.16);
     border-radius: 10px; padding: 6px 8px 4px; text-align: center; backdrop-filter: blur(6px);
   }
   #eyeTrack {
@@ -66,8 +72,8 @@
   #pip {
     position: absolute; right: 10px; bottom: 10px; z-index: 5;
     width: 104px; aspect-ratio: 3/4; border-radius: 12px; overflow: hidden;
-    border: 1px solid rgba(255,255,255,.25); background: #000;
-    display: none; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    border: 1px solid rgba(255,255,255,.4); background: #000;
+    display: none; box-shadow: 0 8px 24px rgba(0,0,0,.4);
   }
   #pip.on { display: block; }
   #pip video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
@@ -76,14 +82,15 @@
     display: none; pointer-events: none;
   }
   #hint {
-    position: absolute; left: 12px; bottom: 10px; z-index: 5; max-width: min(70%, 420px);
-    font-size: 12.5px; line-height: 1.55; color: #c7d3e2;
-    background: rgba(10, 14, 20, .62); border-radius: 10px; padding: 8px 11px;
+    position: absolute; left: 12px; bottom: 10px; z-index: 5; max-width: min(70%, 430px);
+    font-size: 12.5px; line-height: 1.55; color: #eef2f7;
+    background: rgba(8, 11, 16, .66); border-radius: 10px; padding: 8px 11px;
     backdrop-filter: blur(6px); pointer-events: none;
+    transition: opacity .8s;
   }
   #toast {
-    position: absolute; left: 50%; top: 54px; transform: translateX(-50%) translateY(-6px);
-    background: rgba(16, 22, 32, .92); border: 1px solid rgba(255,255,255,.18);
+    position: absolute; left: 50%; top: 58px; transform: translateX(-50%) translateY(-6px);
+    background: rgba(16, 22, 32, .94); border: 1px solid rgba(255,255,255,.18);
     color: #fff; font-size: 13px; font-weight: 600; border-radius: 999px;
     padding: 9px 16px; opacity: 0; transition: opacity .25s, transform .25s;
     pointer-events: none; z-index: 6; white-space: nowrap; max-width: 94%;
@@ -92,10 +99,29 @@
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   /* ---------- control panel ---------- */
+  #scrim {
+    position: fixed; inset: 0; z-index: 19; background: rgba(4, 8, 12, .45);
+    opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s;
+  }
+  #scrim.open { opacity: 1; visibility: visible; }
   #panel {
-    flex: none; background: #12171f; border-top: 1px solid rgba(255,255,255,.09);
-    padding: 12px 14px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: #141a22; border-top: 1px solid rgba(255,255,255,.14);
+    border-radius: 20px 20px 0 0; box-shadow: 0 -18px 50px rgba(0,0,0,.45);
+    padding: 14px 16px calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     display: flex; flex-direction: column; gap: 11px;
+    max-height: 82dvh; overflow-y: auto;
+    transform: translateY(105%); visibility: hidden;
+    transition: transform .35s cubic-bezier(.32,.72,.24,1), visibility .35s;
+  }
+  #panel.open { transform: translateY(0); visibility: visible; }
+  #panelHead {
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  #panelHead strong { font-size: 16px; letter-spacing: .04em; }
+  #closeBtn {
+    border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06);
+    color: #e7eef7; border-radius: 999px; padding: 0 16px; font-size: 13.5px; font-weight: 600;
   }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   #camBtn {
@@ -129,14 +155,18 @@
     color: #d7e2ef; min-height: 36px; cursor: pointer; user-select: none;
   }
   .toggle input { width: 20px; height: 20px; accent-color: #57c8ff; margin: 0; }
-  #privacy { font-size: 11px; color: #7e8fa5; line-height: 1.5; margin: 0; }
+  #note { font-size: 11px; color: #8fa2b8; line-height: 1.65; margin: 0; }
+  #note a { color: #7fc4f5; }
 
   @media (min-width: 920px) {
-    #app { flex-direction: row; }
     #panel {
-      width: 330px; border-top: 0; border-left: 1px solid rgba(255,255,255,.09);
-      justify-content: center; padding: 26px 22px; gap: 16px;
+      left: auto; top: 0; width: 350px; max-height: none; height: 100dvh;
+      border-top: 0; border-left: 1px solid rgba(255,255,255,.14);
+      border-radius: 0; justify-content: flex-start;
+      padding: 24px 22px; gap: 16px;
+      transform: translateX(105%);
     }
+    #panel.open { transform: translateX(0); }
     .sliders { grid-template-columns: 1fr; }
     #pip { width: 128px; }
   }
@@ -154,11 +184,13 @@
       </div>
     </div>
     <div id="toast" role="status"></div>
-    <div id="hint">視点が動くと、箱の中をのぞき込むように見えます。まずは画面をドラッグしてみてください。</div>
+    <div id="hint">顔を動かすと回り込んで見えます。設定はダブルタップ／長押しで開きます。</div>
     <div id="pip"><video id="cam" playsinline muted></video><div id="faceRect"></div></div>
   </section>
 
-  <aside id="panel">
+  <div id="scrim"></div>
+  <aside id="panel" aria-label="設定">
+    <div id="panelHead"><strong>設定</strong><button id="closeBtn" type="button">閉じる</button></div>
     <div class="row">
       <button id="camBtn" type="button">カメラで顔追跡を開始</button>
     </div>
@@ -180,18 +212,23 @@
         <input id="sens" type="range" min="0.3" max="2.2" step="0.1" value="1">
       </div>
       <div class="slider">
-        <label for="depth">箱の奥行き <output id="depthOut">2.3</output></label>
-        <input id="depth" type="range" min="1.3" max="3.6" step="0.1" value="2.3">
+        <label for="barH">上の黒帯の高さ <output id="barOut">13%</output></label>
+        <input id="barH" type="range" min="0" max="22" step="1" value="13">
       </div>
     </div>
 
     <div class="toggles">
-      <label class="toggle"><input id="spinChk" type="checkbox" checked>自動回転</label>
-      <label class="toggle"><input id="wallChk" type="checkbox" checked>箱の壁</label>
+      <label class="toggle"><input id="motionChk" type="checkbox" checked>動き</label>
+      <label class="toggle"><input id="darkChk" type="checkbox">暗い背景</label>
       <label class="toggle"><input id="pipChk" type="checkbox" checked>カメラ小窓</label>
     </div>
 
-    <p id="privacy">カメラ映像はこの端末の中だけで処理され、送信・保存はされません。顔を左右・上下に動かしたり、近づいたり離れたりすると、見え方が変わります。</p>
+    <p id="note">
+      本家（ELF-MN1）のレビューでは、箱の中をのぞく表示ではなく、机の上に実在するように立って見え、顔を動かすと側面や上面が見えて目が合う、とされています。視聴範囲は30〜80cm・上下左右±25°なので、この試作も視点の動きをその範囲に収め、足元を地面に接地させています。上の黒帯に立体物が重なって見える部分は、手前に飛び出して感じられます。本家は微細なレンズで左右の目に別々の映像を届けますが、スマホの画面にはそのレンズがないため、両眼の視差までは再現できず、視点移動の視差で近づけています。カメラ映像は端末内だけで処理され、送信・保存はされません。<br>
+      参考: <a href="https://www.moguravr.com/elf-mn1-review/" target="_blank" rel="noopener">MoguLive 実機体験レポ</a> /
+      <a href="https://av.watch.impress.co.jp/docs/topic/2152028.html" target="_blank" rel="noopener">AV Watch 体験レポート</a> /
+      <a href="https://www.sony.jp/spatial-reality-display/products/ELF-MN1/spec/" target="_blank" rel="noopener">ソニー公式仕様</a>
+    </p>
   </aside>
 </div>
 
@@ -213,11 +250,12 @@ function initApp() {
   var video = document.getElementById("cam");
   var faceRect = document.getElementById("faceRect");
   var sensInput = document.getElementById("sens");
-  var depthInput = document.getElementById("depth");
-  var spinChk = document.getElementById("spinChk");
-  var wallChk = document.getElementById("wallChk");
+  var barInput = document.getElementById("barH");
+  var motionChk = document.getElementById("motionChk");
+  var darkChk = document.getElementById("darkChk");
   var pipChk = document.getElementById("pipChk");
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var clamp = THREE.MathUtils.clamp;
 
   function toast(msg) {
     toastEl.textContent = msg;
@@ -229,15 +267,28 @@ function initApp() {
     if (e && e.message) toast("エラー: " + e.message);
   });
 
-  /* ================= state ================= */
-  var mode = "demo";            // demo | face | drag | tilt
-  var eye = { x: 0, y: 0, d: 2.7 };        // smoothed eye position (screen plane z=0, eye z=+d)
-  var eyeTarget = { x: 0, y: 0, d: 2.7 };
-  var halfW = 1, halfH = 1;
+  /* ================= state =================
+     The real display keeps the object standing still on the desk and
+     re-renders it from wherever the viewer's eyes are, within about
+     +/-25 degrees and 30-80cm. So the camera gently orbits a stable,
+     centered object instead of swinging a window projection around. */
+  var mode = "demo";               // demo | face | drag | tilt
+  var BASE_EL = 0.12;              // viewer slightly above, display tilted up
+  var MAX_AZ = 0.44;               // ~25 degrees, the real viewing range
+  var view = { az: 0, el: BASE_EL, dist: 1 };        // smoothed
+  var viewTarget = { az: 0, el: BASE_EL, dist: 1 };
   var sensitivity = 1;
-  var boxDepth = 2.3;
+  var barFrac = 0.13;              // top black band, fraction of screen height
   var currentObj = "robot";
+  var baseRadius = 3.9, targetY = -0.05, aspect = 1;
 
+  function showHint(text) {
+    hintEl.textContent = text;
+    hintEl.style.opacity = "1";
+    clearTimeout(showHint._t);
+    showHint._t = setTimeout(function () { hintEl.style.opacity = "0"; }, 6500);
+  }
+  showHint(hintEl.textContent);
   function setStatus(text, kind) {
     statusText.textContent = text;
     statusEl.className = kind || "";
@@ -248,42 +299,51 @@ function initApp() {
     demoBtn.classList.toggle("active", m === "demo");
     tiltBtn.classList.toggle("active", m === "tilt");
   }
+  function setView(az, el, dist) {
+    viewTarget.az = clamp(az, -MAX_AZ * 1.1, MAX_AZ * 1.1);
+    viewTarget.el = clamp(el, -0.06, 0.45);
+    viewTarget.dist = clamp(dist, 0.82, 1.18);
+  }
 
   /* ================= three setup ================= */
   var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  var pixelRatio = Math.min(window.devicePixelRatio || 1, 1.75);
+  renderer.setPixelRatio(pixelRatio);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.0;
   if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   var scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0e13);
-  scene.fog = new THREE.Fog(0x0b0e13, 6, 14);
+  scene.background = new THREE.Color(0xa9bccb);
+  scene.fog = new THREE.Fog(0xa9bccb, 8, 16);
 
-  var camera = new THREE.PerspectiveCamera(50, 1, 0.05, 40);
+  var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
 
   try {
     var pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+    if ("environmentIntensity" in scene) scene.environmentIntensity = 0.5;
   } catch (e) { /* environment is optional */ }
 
-  var ambient = new THREE.AmbientLight(0xbfd4ea, 0.55);
-  scene.add(ambient);
-  var key = new THREE.DirectionalLight(0xffffff, 2.4);
-  key.position.set(1.6, 2.6, 1.2);
+  var hemi = new THREE.HemisphereLight(0xf4f8fc, 0x7e93a8, 0.5);
+  scene.add(hemi);
+  var key = new THREE.DirectionalLight(0xffffff, 2.6);
+  key.position.set(2.2, 3.6, 2.6);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.left = -2; key.shadow.camera.right = 2;
-  key.shadow.camera.top = 2; key.shadow.camera.bottom = -2;
+  key.shadow.camera.top = 2.4; key.shadow.camera.bottom = -2;
+  key.shadow.camera.near = 0.5; key.shadow.camera.far = 12;
   key.shadow.bias = -0.0004;
+  key.shadow.radius = 6;
   scene.add(key);
-  var rim = new THREE.PointLight(0x57c8ff, 14, 9, 1.8);
-  rim.position.set(-1.4, 0.9, -1.6);
+  var rim = new THREE.PointLight(0xffc9a8, 9, 10, 1.9);
+  rim.position.set(-2.2, 1.4, -1.8);
   scene.add(rim);
-  var fill = new THREE.PointLight(0xffd9b0, 5, 8, 1.8);
-  fill.position.set(1.5, -0.4, 0.6);
+  var fill = new THREE.PointLight(0xdceeff, 4, 9, 1.9);
+  fill.position.set(-2.4, 0.4, 2.6);
   scene.add(fill);
 
   /* ---------- canvas textures ---------- */
@@ -295,129 +355,93 @@ function initApp() {
     t.anisotropy = 4;
     return t;
   }
-  var backTex = makeTex(512, 512, function (g, w, h) {
-    var grad = g.createRadialGradient(w/2, h*0.46, 30, w/2, h/2, w*0.72);
-    grad.addColorStop(0, "#2b3a4f"); grad.addColorStop(0.55, "#1a2434"); grad.addColorStop(1, "#101722");
-    g.fillStyle = grad; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(140,190,235,0.13)"; g.lineWidth = 1;
-    for (var i = 0; i <= 8; i++) {
-      g.beginPath(); g.moveTo(i * w / 8, 0); g.lineTo(i * w / 8, h); g.stroke();
-      g.beginPath(); g.moveTo(0, i * h / 8); g.lineTo(w, i * h / 8); g.stroke();
-    }
-    g.strokeStyle = "rgba(140,210,255,0.35)"; g.lineWidth = 3;
-    g.beginPath(); g.arc(w/2, h*0.46, w*0.30, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = "rgba(140,210,255,0.16)"; g.lineWidth = 2;
-    g.beginPath(); g.arc(w/2, h*0.46, w*0.38, 0, Math.PI * 2); g.stroke();
-  });
-  var floorTex = makeTex(512, 256, function (g, w, h) {
-    g.fillStyle = "#141c28"; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(120,200,255,0.30)"; g.lineWidth = 2;
-    for (var i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * w / 8, 0); g.lineTo(i * w / 8, h); g.stroke(); }
-    for (var j = 0; j <= 4; j++) { g.beginPath(); g.moveTo(0, j * h / 4); g.lineTo(w, j * h / 4); g.stroke(); }
-  });
-  var wallTex = makeTex(256, 512, function (g, w, h) {
-    g.fillStyle = "#182231"; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(140,190,235,0.16)"; g.lineWidth = 2;
-    for (var j = 0; j <= 4; j++) { g.beginPath(); g.moveTo(0, j * h / 4); g.lineTo(w, j * h / 4); g.stroke(); }
-    g.beginPath(); g.moveTo(w/2, 0); g.lineTo(w/2, h); g.stroke();
-    g.fillStyle = "rgba(87,200,255,0.20)";
-    g.fillRect(0, h * 0.47, w, 5);
-  });
-  var dotTex = makeTex(64, 64, function (g, w, h) {
+  var dotTex = makeTex(64, 64, function (g) {
     var grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     grad.addColorStop(0, "rgba(255,255,255,1)");
-    grad.addColorStop(0.4, "rgba(180,225,255,0.7)");
-    grad.addColorStop(1, "rgba(180,225,255,0)");
-    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    grad.addColorStop(0.4, "rgba(255,255,255,0.65)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  });
+  var shadowTex = makeTex(128, 128, function (g) {
+    var grad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, "rgba(18,26,36,0.85)");
+    grad.addColorStop(0.55, "rgba(18,26,36,0.4)");
+    grad.addColorStop(1, "rgba(18,26,36,0)");
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
   });
 
-  /* ---------- the box room (unit box: x,y in [-1,1], z in [-1,0]) ---------- */
-  var room = new THREE.Group();
-  scene.add(room);
-  function wallMat(tex, rough) {
-    return new THREE.MeshStandardMaterial({ map: tex, roughness: rough || 0.85, metalness: 0.05 });
-  }
-  var backWall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), wallMat(backTex));
-  backWall.position.z = -1; backWall.receiveShadow = true; room.add(backWall);
-
-  var floor = new THREE.Mesh(new THREE.PlaneGeometry(2, 1), wallMat(floorTex, 0.55));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, -1, -0.5);
-  floor.receiveShadow = true; room.add(floor);
-
-  var ceil = new THREE.Mesh(new THREE.PlaneGeometry(2, 1),
-    new THREE.MeshStandardMaterial({ color: 0x131b27, roughness: 0.95 }));
-  ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 1, -0.5); room.add(ceil);
-
-  var wallL = new THREE.Mesh(new THREE.PlaneGeometry(1, 2), wallMat(wallTex));
-  wallL.rotation.y = Math.PI / 2; wallL.position.set(-1, 0, -0.5);
-  wallL.receiveShadow = true; room.add(wallL);
-  var wallR = new THREE.Mesh(new THREE.PlaneGeometry(1, 2), wallMat(wallTex));
-  wallR.rotation.y = -Math.PI / 2; wallR.position.set(1, 0, -0.5);
-  wallR.receiveShadow = true; room.add(wallR);
-
-  // glowing edge strips along the back rim of the box
-  var stripMat = new THREE.MeshStandardMaterial({
-    color: 0x0c141c, emissive: 0x57c8ff, emissiveIntensity: 2.2, roughness: 0.4
-  });
-  function strip(w, h, d, x, y, z) {
-    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stripMat);
-    m.position.set(x, y, z); room.add(m); return m;
-  }
-  strip(2, 0.018, 0.018, 0, 0.99, -0.985);
-  strip(2, 0.018, 0.018, 0, -0.99, -0.985);
-  strip(0.018, 2, 0.018, -0.99, 0, -0.985);
-  strip(0.018, 2, 0.018, 0.99, 0, -0.985);
-  strip(0.014, 0.014, 1, -0.99, -0.99, -0.5);
-  strip(0.014, 0.014, 1, 0.99, -0.99, -0.5);
-
-  // dust motes inside the box
-  (function () {
-    var n = 140, pos = new Float32Array(n * 3);
-    for (var i = 0; i < n; i++) {
-      pos[i*3] = (Math.random() * 2 - 1) * 0.92;
-      pos[i*3+1] = (Math.random() * 2 - 1) * 0.92;
-      pos[i*3+2] = -Math.random() * 0.95;
+  /* ---------- studio backdrop: plain wall curving into a desk surface.
+     No box, no walls around the object: the ground runs out to the
+     screen edges like the desk the real display sits on. ---------- */
+  var GROUND_Y = -0.95;
+  var backdropMat;
+  (function buildBackdrop() {
+    var profile = []; // [z, y] from front floor, curving up into the back wall
+    profile.push([4.6, GROUND_Y], [1.5, GROUND_Y], [-1.2, GROUND_Y]);
+    for (var i = 1; i <= 10; i++) {
+      var th = -Math.PI / 2 - (i / 10) * (Math.PI / 2);
+      profile.push([-1.2 + 1.2 * Math.cos(th), GROUND_Y + 1.2 + 1.2 * Math.sin(th)]);
     }
+    profile.push([-2.4, 1.6], [-2.4, 3.6]);
+    var W = 7, pos = [], col = [], idx = [];
+    var cFloor = new THREE.Color(0x8499ad), cWall = new THREE.Color(0xb4c6d4), cTop = new THREE.Color(0x93aabd);
+    profile.forEach(function (p, i) {
+      var z = p[0], y = p[1];
+      var c = y <= GROUND_Y + 0.01 ? cFloor
+        : y < 0.6 ? cFloor.clone().lerp(cWall, (y - GROUND_Y) / 1.55)
+        : cWall.clone().lerp(cTop, Math.min(1, (y - 0.6) / 3));
+      pos.push(-W, y, z, W, y, z);
+      col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+      if (i > 0) {
+        var a = (i - 1) * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    });
     var geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    var pts = new THREE.Points(geo, new THREE.PointsMaterial({
-      size: 0.02, map: dotTex, transparent: true, opacity: 0.55,
-      depthWrite: false, color: 0xbfe4ff
-    }));
-    room.add(pts);
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    backdropMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+    var mesh = new THREE.Mesh(geo, backdropMat);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
   })();
 
-  // pedestal (sits on the floor, follows box depth)
-  var pedestal = new THREE.Group();
-  var pedBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.46, 0.54, 0.09, 48),
-    new THREE.MeshStandardMaterial({ color: 0x232f40, roughness: 0.35, metalness: 0.55 })
+  // soft contact shadow under the object, grounding it on the desk
+  var contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.42, depthWrite: false })
   );
-  pedBase.position.y = 0.045; pedBase.castShadow = true; pedBase.receiveShadow = true;
-  pedestal.add(pedBase);
-  var pedRing = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.012, 12, 64), stripMat);
-  pedRing.rotation.x = Math.PI / 2; pedRing.position.y = 0.092;
-  pedestal.add(pedRing);
-  scene.add(pedestal);
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = GROUND_Y + 0.003;
+  scene.add(contactShadow);
 
-  /* ---------- screen frame (exact window rectangle at z=0) ---------- */
-  var frame = new THREE.Group();
-  scene.add(frame);
-  var frameMat = new THREE.MeshStandardMaterial({ color: 0x05080c, roughness: 0.5, metalness: 0.3 });
-  function buildFrame() {
-    while (frame.children.length) {
-      var c = frame.children.pop();
-      c.geometry.dispose(); frame.remove(c);
-    }
-    var t = 0.028, z = 0.012;
-    function bar(w, h, x, y) {
-      var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), frameMat);
-      m.position.set(x, y, z); frame.add(m);
-    }
-    bar(halfW * 2 + t * 2, t, 0, halfH + t / 2);
-    bar(halfW * 2 + t * 2, t, 0, -halfH - t / 2);
-    bar(t, halfH * 2, -halfW - t / 2, 0);
-    bar(t, halfH * 2, halfW + t / 2, 0);
+  /* ---------- top black band (letterbox) ----------
+     A screen-fixed black plane placed behind the object but in front of
+     the backdrop. Where the object rises into the band it occludes the
+     black, so that part reads as popping out in front of the frame --
+     the stereoscopic framing trick. Height is adjustable. */
+  var blackBar = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: 0x030405, fog: false })
+  );
+  scene.add(blackBar);
+  var _fwd = new THREE.Vector3(), _up = new THREE.Vector3(), _tgt = new THREE.Vector3();
+  function placeBlackBar() {
+    blackBar.visible = barFrac > 0.002;
+    if (!blackBar.visible) return;
+    _tgt.set(0, targetY, 0);
+    var dist = camera.position.distanceTo(_tgt) + 1.15; // behind the object
+    _fwd.copy(_tgt).sub(camera.position).normalize();
+    _up.setFromMatrixColumn(camera.matrixWorld, 1);
+    var halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist;
+    var barH = 2 * halfH * barFrac;
+    blackBar.position.copy(camera.position)
+      .addScaledVector(_fwd, dist)
+      .addScaledVector(_up, halfH - barH / 2);
+    blackBar.quaternion.copy(camera.quaternion);
+    blackBar.scale.set(2 * halfH * aspect * 1.06, barH, 1);
   }
 
   /* ================= objects ================= */
@@ -433,12 +457,12 @@ function initApp() {
     return shadowed(new THREE.Mesh(geo, mat));
   }
 
-  /* ---- robot ---- */
+  /* ---- robot: a desk companion character that meets your eyes ---- */
   function buildRobot() {
     var g = new THREE.Group();
-    var white = new THREE.MeshStandardMaterial({ color: 0xe9eef4, roughness: 0.32, metalness: 0.12 });
-    var coral = new THREE.MeshStandardMaterial({ color: 0xff7a66, roughness: 0.45, metalness: 0.05 });
-    var dark = new THREE.MeshStandardMaterial({ color: 0x1b2431, roughness: 0.4, metalness: 0.35 });
+    var white = new THREE.MeshStandardMaterial({ color: 0xe9eef3, roughness: 0.32, metalness: 0.08 });
+    var coral = new THREE.MeshStandardMaterial({ color: 0xf0644c, roughness: 0.45, metalness: 0.05 });
+    var dark = new THREE.MeshStandardMaterial({ color: 0x27313f, roughness: 0.4, metalness: 0.3 });
     var glowCyan = new THREE.MeshStandardMaterial({ color: 0x0b2027, emissive: 0x4fe3ff, emissiveIntensity: 2.6, roughness: 0.3 });
 
     var body = rbox(0.52, 0.56, 0.4, 0.1, white); body.position.y = -0.28; g.add(body);
@@ -456,7 +480,7 @@ function initApp() {
     var head = new THREE.Group(); head.position.y = 0.38; g.add(head);
     var skull = rbox(0.74, 0.56, 0.52, 0.14, white); head.add(skull);
     var faceTex = makeTex(256, 192, function (ctx, w, h) {
-      ctx.fillStyle = "#0d1622"; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#101c2a"; ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = "#5fe8ff";
       ctx.shadowColor = "#5fe8ff"; ctx.shadowBlur = 16;
       function eyeShape(x) {
@@ -477,7 +501,7 @@ function initApp() {
     });
     var face = new THREE.Mesh(
       new THREE.PlaneGeometry(0.58, 0.42),
-      new THREE.MeshStandardMaterial({ map: faceTex, emissive: 0xffffff, emissiveMap: faceTex, emissiveIntensity: 1.15, roughness: 0.65 })
+      new THREE.MeshBasicMaterial({ map: faceTex, toneMapped: false })
     );
     face.position.z = 0.265; head.add(face);
     [-1, 1].forEach(function (s) {
@@ -509,9 +533,11 @@ function initApp() {
     });
 
     g.userData.update = function (t) {
-      g.position.y = Math.sin(t * 1.6) * 0.035;
-      head.rotation.y = THREE.MathUtils.clamp(eye.x * 0.55, -0.6, 0.6);
-      head.rotation.x = THREE.MathUtils.clamp(-eye.y * 0.4, -0.4, 0.4);
+      g.position.y = Math.abs(Math.sin(t * 1.6)) * 0.014; // feet stay planted
+      // eye contact: the head turns to face wherever the viewer is,
+      // the moment reviewers singled out on the real device
+      head.rotation.y = clamp(view.az * 0.9, -0.55, 0.55);
+      head.rotation.x = clamp(-(view.el - 0.02) * 0.75, -0.35, 0.25);
       armR.rotation.z = 0.35 + Math.sin(t * 2.2) * 0.45 - 0.9; // waving
       armR.rotation.x = Math.sin(t * 2.2) * 0.15;
       armL.rotation.z = -0.35 + Math.sin(t * 1.6 + 1) * 0.12;
@@ -520,18 +546,18 @@ function initApp() {
     return g;
   }
 
-  /* ---- crystal ---- */
+  /* ---- crystal cluster standing on the desk ---- */
   function buildCrystal() {
     var g = new THREE.Group();
     var mat = new THREE.MeshPhysicalMaterial({
-      color: 0x2fa8e8, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.88,
-      clearcoat: 1, clearcoatRoughness: 0.1, emissive: 0x0d5a8a, emissiveIntensity: 0.9,
+      color: 0x2fa8e8, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.9,
+      clearcoat: 1, clearcoatRoughness: 0.1, emissive: 0x0d5a8a, emissiveIntensity: 0.85,
       flatShading: true
     });
     var coreMat = new THREE.MeshStandardMaterial({
       color: 0x0b2a3a, emissive: 0x63e6ff, emissiveIntensity: 2.4, roughness: 0.3, flatShading: true
     });
-    var rockMat = new THREE.MeshStandardMaterial({ color: 0x39465a, roughness: 0.9, flatShading: true });
+    var rockMat = new THREE.MeshStandardMaterial({ color: 0x5a6a7d, roughness: 0.95, flatShading: true });
     var shards = [];
     function shard(r, len, x, y, z, tiltZ, tiltX) {
       var s = new THREE.Group();
@@ -542,7 +568,7 @@ function initApp() {
       core.scale.y = len; s.add(core);
       var edges = new THREE.LineSegments(
         new THREE.EdgesGeometry(geo),
-        new THREE.LineBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.75 })
+        new THREE.LineBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 0.8 })
       );
       s.add(edges);
       s.position.set(x, y, z); s.rotation.z = tiltZ; s.rotation.x = tiltX || 0;
@@ -565,21 +591,21 @@ function initApp() {
     var ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.012, 10, 90),
       new THREE.MeshStandardMaterial({ color: 0x10202c, emissive: 0x63e6ff, emissiveIntensity: 1.8, roughness: 0.4 }));
     ring.rotation.x = Math.PI / 2 - 0.35; ring.position.y = -0.05; g.add(ring);
-    var light = new THREE.PointLight(0x63e6ff, 7, 4.5, 1.8);
+    var light = new THREE.PointLight(0x63e6ff, 6, 4.5, 1.8);
     light.position.y = 0.1; g.add(light);
 
     g.userData.update = function (t) {
       shards.forEach(function (s, i) {
-        s.position.y = s.userData.baseY + Math.sin(t * 1.3 + s.userData.phase) * 0.03;
+        s.position.y = s.userData.baseY + Math.sin(t * 1.3 + s.userData.phase) * 0.025;
         if (i > 0) s.rotation.y = Math.sin(t * 0.6 + s.userData.phase) * 0.25;
       });
       ring.rotation.z = t * 0.35;
-      light.intensity = 6 + Math.sin(t * 2.4) * 1.6;
+      light.intensity = 5 + Math.sin(t * 2.4) * 1.4;
     };
     return g;
   }
 
-  /* ---- planet ---- */
+  /* ---- planet model on a desk stand, like a globe ---- */
   function buildPlanet() {
     var g = new THREE.Group();
     var planetTex = makeTex(512, 256, function (ctx, w, h) {
@@ -622,7 +648,6 @@ function initApp() {
       new THREE.RingGeometry(0.6, 0.94, 96, 1),
       new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, side: THREE.DoubleSide, depthWrite: false })
     );
-    // remap ring UVs radially so the stripe texture runs outward
     (function () {
       var posA = ring.geometry.attributes.position, uvA = ring.geometry.attributes.uv;
       for (var i = 0; i < posA.count; i++) {
@@ -632,6 +657,13 @@ function initApp() {
     })();
     ring.rotation.x = -Math.PI / 2 + 0.42; ring.rotation.y = 0.15;
     g.add(ring);
+
+    // stand: stem and base disc down to the desk (local ground is y=-0.96)
+    var standMat = new THREE.MeshStandardMaterial({ color: 0x39465a, roughness: 0.35, metalness: 0.65 });
+    var stem = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.62, 20), standMat));
+    stem.position.y = -0.65; g.add(stem);
+    var base = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.07, 44), standMat));
+    base.position.y = -0.925; g.add(base);
 
     var moon = shadowed(new THREE.Mesh(
       new THREE.SphereGeometry(0.11, 28, 20),
@@ -649,19 +681,6 @@ function initApp() {
     });
     g.add(sat);
 
-    var starPos = new Float32Array(90 * 3);
-    for (var i = 0; i < 90; i++) {
-      var th = Math.random() * Math.PI * 2, ph = Math.acos(Math.random() * 2 - 1), rr = 0.85 + Math.random() * 0.25;
-      starPos[i*3] = rr * Math.sin(ph) * Math.cos(th);
-      starPos[i*3+1] = rr * Math.cos(ph) * 0.8;
-      starPos[i*3+2] = rr * Math.sin(ph) * Math.sin(th) * 0.55 - 0.15;
-    }
-    var starGeo = new THREE.BufferGeometry();
-    starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
-    g.add(new THREE.Points(starGeo, new THREE.PointsMaterial({
-      size: 0.025, map: dotTex, transparent: true, opacity: 0.9, depthWrite: false, color: 0xffffff
-    })));
-
     g.userData.update = function (t) {
       planet.rotation.y = t * 0.22;
       var ma = t * 0.55;
@@ -669,7 +688,6 @@ function initApp() {
       var sa = -t * 0.8 + 2;
       sat.position.set(Math.cos(sa) * 0.66, Math.sin(sa * 2.3) * 0.22 - 0.05, Math.sin(sa) * 0.44);
       sat.rotation.y = -sa; sat.rotation.z = 0.3;
-      g.position.y = Math.sin(t * 0.9) * 0.03;
     };
     return g;
   }
@@ -677,16 +695,24 @@ function initApp() {
   objects.robot = buildRobot();
   objects.crystal = buildCrystal();
   objects.planet = buildPlanet();
-  Object.keys(objects).forEach(function (k) {
-    objects[k].visible = k === currentObj;
-    objRoot.add(objects[k]);
-  });
+  Object.keys(objects).forEach(function (k) { objRoot.add(objects[k]); });
 
-  var accentByObj = { robot: 0xff9a7a, crystal: 0x57c8ff, planet: 0xffd98a };
+  /* Placement: feet/base on the ground plane, object large and centered,
+     top reaching into the black band so it pops in front of it.
+     scale, rootY, contact-shadow width */
+  var placement = {
+    robot:   { s: 1.12, y: GROUND_Y + 0.805 * 1.12, shadow: 1.25 },
+    crystal: { s: 1.34, y: GROUND_Y + 0.70 * 1.34,  shadow: 1.9 },
+    planet:  { s: 1.42, y: 0.42,                   shadow: 1.5 }
+  };
+  var accentByObj = { robot: 0xffc9a8, crystal: 0x9fdcff, planet: 0xffe2b4 };
   function selectObject(name) {
     currentObj = name;
     Object.keys(objects).forEach(function (k) { objects[k].visible = k === name; });
-    stripMat.emissive.setHex(accentByObj[name]);
+    var p = placement[name];
+    objRoot.scale.setScalar(p.s);
+    objRoot.position.set(0, p.y, 0);
+    contactShadow.scale.set(p.shadow, p.shadow * 0.72, 1);
     rim.color.setHex(accentByObj[name]);
     document.querySelectorAll(".chip").forEach(function (chip) {
       chip.setAttribute("aria-pressed", chip.dataset.obj === name ? "true" : "false");
@@ -696,51 +722,102 @@ function initApp() {
     chip.addEventListener("click", function () { selectObject(chip.dataset.obj); });
   });
 
-  /* ================= layout / off-axis projection ================= */
+  /* ================= layout ================= */
   function resize() {
     var w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    var aspect = w / h;
-    halfH = 1; halfW = aspect;
-    room.scale.set(halfW, 1, boxDepth);
-    var s = Math.min(1, halfW * 0.92) * 0.92;
-    objRoot.scale.setScalar(s);
-    objRoot.position.set(0, 0.02, -boxDepth * 0.46);
-    pedestal.scale.setScalar(Math.min(1, halfW));
-    pedestal.position.set(0, -1, -boxDepth * 0.46);
-    buildFrame();
+    aspect = w / h;
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    // Frame like the real device: object fills the height, feet near the
+    // bottom edge, sides may clip at the display edge like a diorama.
+    var halfH = clamp(0.62 / aspect, 1.38, 1.6);
+    baseRadius = halfH / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    targetY = GROUND_Y + 0.62 * halfH;
   }
   window.addEventListener("resize", resize);
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
   resize();
 
   function updateCamera() {
-    // Eye at (eye.x, eye.y, eye.d); the screen rectangle [-halfW,halfW]x[-halfH,halfH]
-    // at z=0 must map exactly onto the canvas -> asymmetric frustum.
-    var near = 0.1, far = 40, d = Math.max(eye.d, 0.6);
-    var k = near / d;
-    camera.position.set(eye.x, eye.y, d);
-    camera.quaternion.identity(); // looking straight down -z, like through a window
-    camera.projectionMatrix.makePerspective(
-      (-halfW - eye.x) * k, (halfW - eye.x) * k,
-      (halfH - eye.y) * k, (-halfH - eye.y) * k,
-      near, far
+    var r = baseRadius * view.dist;
+    camera.position.set(
+      Math.sin(view.az) * Math.cos(view.el) * r,
+      targetY + Math.sin(view.el) * r,
+      Math.cos(view.az) * Math.cos(view.el) * r
     );
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.lookAt(0, targetY, 0);
+    camera.updateMatrixWorld();
   }
+
+  /* ================= settings sheet: hidden until double-tap / long-press ================= */
+  var panel = document.getElementById("panel");
+  var scrim = document.getElementById("scrim");
+  var settingsOpen = false, lastToggleAt = 0;
+  function setSettings(open) {
+    lastToggleAt = performance.now();
+    settingsOpen = open;
+    panel.classList.toggle("open", open);
+    scrim.classList.toggle("open", open);
+  }
+  document.getElementById("closeBtn").addEventListener("click", function () { setSettings(false); });
+  scrim.addEventListener("click", function () { setSettings(false); });
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") setSettings(false);
+  });
 
   /* ================= input: drag ================= */
   var dragging = false;
+  var pressAt = 0, pressX = 0, pressY = 0, longTimer = null, lastTapAt = 0, lastTapX = 0, lastTapY = 0;
   stage.addEventListener("pointerdown", function (e) {
     dragging = true;
+    pressAt = performance.now(); pressX = e.clientX; pressY = e.clientY;
+    clearTimeout(longTimer);
+    longTimer = setTimeout(function () {
+      if (dragging && Math.hypot(pressX - e.clientX, pressY - e.clientY) < 14) {
+        dragging = false;
+        setSettings(true);
+        toast("設定を開きました");
+      }
+    }, 560);
     stage.setPointerCapture(e.pointerId);
     dragTo(e);
   });
-  stage.addEventListener("pointermove", function (e) { if (dragging) dragTo(e); });
-  ["pointerup", "pointercancel"].forEach(function (ev) {
-    stage.addEventListener(ev, function () { dragging = false; });
+  stage.addEventListener("pointermove", function (e) {
+    if (Math.hypot(e.clientX - pressX, e.clientY - pressY) > 14) clearTimeout(longTimer);
+    if (dragging) dragTo(e);
   });
+  stage.addEventListener("pointerup", function (e) {
+    clearTimeout(longTimer);
+    var quick = performance.now() - pressAt < 320;
+    var still = Math.hypot(e.clientX - pressX, e.clientY - pressY) < 14;
+    dragging = false;
+    if (quick && still) {
+      var now = performance.now();
+      if (now - lastTapAt < 380 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 60) {
+        lastTapAt = 0;
+        setSettings(!settingsOpen);
+        if (settingsOpen) toast("設定を開きました");
+      } else {
+        lastTapAt = now; lastTapX = e.clientX; lastTapY = e.clientY;
+      }
+    }
+  });
+  stage.addEventListener("pointercancel", function () {
+    clearTimeout(longTimer);
+    dragging = false;
+  });
+  stage.addEventListener("dblclick", function (e) {
+    e.preventDefault();
+    // desktop double-click; ignore the synthetic dblclick that can follow
+    // a double-tap already handled by the pointer logic above
+    if (performance.now() - lastToggleAt > 700) {
+      setSettings(!settingsOpen);
+      if (settingsOpen) toast("設定を開きました");
+    }
+  });
+  stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   function dragTo(e) {
     var r = stage.getBoundingClientRect();
     var nx = (e.clientX - r.left) / r.width - 0.5;
@@ -748,11 +825,9 @@ function initApp() {
     if (mode !== "drag") {
       setMode("drag");
       setStatus("ドラッグで視点移動中");
-      hintEl.textContent = "ドラッグした方向からのぞき込む視点になります。「デモ」で自動再生、「カメラで顔追跡を開始」で顔の動きに連動します。";
+      showHint("ドラッグした方向へ回り込む視点になります。「デモ」で自動再生、「カメラで顔追跡を開始」で顔の動きに連動します。");
     }
-    eyeTarget.x = THREE.MathUtils.clamp(nx * 1.7 * halfW * sensitivity, -halfW * 0.95, halfW * 0.95);
-    eyeTarget.y = THREE.MathUtils.clamp(-ny * 1.35 * sensitivity, -0.8, 0.8);
-    eyeTarget.d = 2.7;
+    setView(nx * 0.95 * sensitivity, BASE_EL - ny * 0.55 * sensitivity, 1);
   }
 
   /* ================= input: demo / tilt ================= */
@@ -760,16 +835,18 @@ function initApp() {
     stopCamera();
     setMode("demo");
     setStatus("デモ再生中");
-    hintEl.textContent = "視点が自動で動いています。画面をドラッグするか、カメラで顔追跡を開始してみてください。";
+    showHint("視点がゆっくり回り込んでいます。画面をドラッグするか、カメラで顔追跡を開始してみてください。");
   });
 
   var tiltBase = null;
   function onTilt(e) {
     if (mode !== "tilt" || e.gamma == null) return;
     if (!tiltBase) tiltBase = { g: e.gamma, b: e.beta };
-    eyeTarget.x = THREE.MathUtils.clamp((e.gamma - tiltBase.g) / 26 * halfW * sensitivity, -halfW * 0.9, halfW * 0.9);
-    eyeTarget.y = THREE.MathUtils.clamp(-(e.beta - tiltBase.b) / 26 * sensitivity, -0.75, 0.75);
-    eyeTarget.d = 2.7;
+    setView(
+      (e.gamma - tiltBase.g) / 30 * MAX_AZ * 1.6 * sensitivity,
+      BASE_EL - (e.beta - tiltBase.b) / 30 * 0.4 * sensitivity,
+      1
+    );
   }
   tiltBtn.addEventListener("click", function () {
     function enable() {
@@ -777,7 +854,7 @@ function initApp() {
       tiltBase = null;
       setMode("tilt");
       setStatus("傾きで視点移動中");
-      hintEl.textContent = "スマホを左右・前後に傾けると視点が動きます。もう一度押すと今の傾きを中央に合わせ直します。";
+      showHint("スマホを左右・前後に傾けると、回り込むように視点が動きます。もう一度押すと今の傾きを中央に合わせ直します。");
       window.addEventListener("deviceorientation", onTilt);
     }
     if (typeof DeviceOrientationEvent !== "undefined" &&
@@ -806,18 +883,19 @@ function initApp() {
       toast("今の顔の位置を中央に合わせました");
     }
     // Front camera: moving to your right moves the face left in the raw
-    // frame, hence the sign flip on x. Face up -> cy smaller -> eye up.
-    eyeTarget.x = THREE.MathUtils.clamp(
-      -(f.cx - calib.cx) * 2.6 * halfW * sensitivity, -halfW * 0.95, halfW * 0.95);
-    eyeTarget.y = THREE.MathUtils.clamp(
-      -(f.cy - calib.cy) * 2.2 * sensitivity, -0.8, 0.8);
-    eyeTarget.d = THREE.MathUtils.clamp(2.7 * calib.w / Math.max(f.w, 0.05), 1.5, 4.4);
+    // frame, hence the sign flip. Head movement stays inside the real
+    // device's +/-25 degree viewing range; leaning in/out (30-80cm on
+    // the real device) only changes the size subtly.
+    setView(
+      -(f.cx - calib.cx) * 1.9 * MAX_AZ * sensitivity,
+      BASE_EL - (f.cy - calib.cy) * 0.85 * sensitivity,
+      clamp(calib.w / Math.max(f.w, 0.05), 0.85, 1.15)
+    );
     if (mode === "face") setStatus("顔追跡中", "live");
   }
 
   function drawFaceRect(f) {
     if (!f) { faceRect.style.display = "none"; return; }
-    // video is shown mirrored, so flip x for the overlay
     var vw = video.videoWidth || 640, vh = video.videoHeight || 480;
     var boxW = pip.clientWidth, boxH = pip.clientHeight;
     var scale = Math.max(boxW / vw, boxH / vh);
@@ -912,19 +990,19 @@ function initApp() {
       calib = null; lastFace = null;
       setMode("face");
       setStatus("顔を探しています…");
-      hintEl.textContent = "顔を左右・上下に動かしたり、画面に近づいたり離れたりしてみてください。箱の中をのぞき込むように見えます。";
+      showHint("顔を左右・上下に動かすと、机の上の立体物を回り込んで見るように側面や上面が見えます。近づくと少し大きく見えます。");
       var start = ("FaceDetector" in window)
         ? Promise.resolve().then(startNativeDetector)
         : startMediaPipe();
       return start.catch(function () {
         setStatus("顔検出を使えません", "err");
-        hintEl.textContent = "顔検出を読み込めませんでした。画面のドラッグや「傾きで動かす」で視点を動かせます。";
+        showHint("顔検出を読み込めませんでした。画面のドラッグや「傾きで動かす」で視点を動かせます。");
         toast("顔検出を使えませんでした");
       });
     }).catch(function () {
       camBtn.disabled = false;
       setStatus("カメラが許可されませんでした", "err");
-      hintEl.textContent = "カメラの許可を確認してください。許可できない場合は、画面のドラッグや「傾きで動かす」でも同じ視点移動を試せます。";
+      showHint("カメラの許可を確認してください。許可できない場合は、画面のドラッグや「傾きで動かす」でも同じ視点移動を試せます。");
       toast("カメラを使えませんでした");
     });
   }
@@ -947,7 +1025,7 @@ function initApp() {
       stopCamera();
       setMode("demo");
       setStatus("デモ再生中");
-      hintEl.textContent = "顔追跡を止めました。画面をドラッグするか、もう一度カメラを開始してください。";
+      showHint("顔追跡を止めました。画面をドラッグするか、もう一度カメラを開始してください。");
     } else {
       startCamera();
     }
@@ -961,7 +1039,7 @@ function initApp() {
       tiltBase = null;
       toast("今の傾きを中央に合わせます");
     } else {
-      eyeTarget.x = 0; eyeTarget.y = 0; eyeTarget.d = 2.7;
+      setView(0, BASE_EL, 1);
       toast("視点を中央に戻しました");
     }
   });
@@ -971,14 +1049,18 @@ function initApp() {
     sensitivity = parseFloat(sensInput.value);
     document.getElementById("sensOut").textContent = sensitivity.toFixed(1);
   });
-  depthInput.addEventListener("input", function () {
-    boxDepth = parseFloat(depthInput.value);
-    document.getElementById("depthOut").textContent = boxDepth.toFixed(1);
-    resize();
+  barInput.addEventListener("input", function () {
+    barFrac = parseInt(barInput.value, 10) / 100;
+    document.getElementById("barOut").textContent = barInput.value + "%";
   });
-  wallChk.addEventListener("change", function () {
-    room.visible = wallChk.checked;
-    pedestal.visible = wallChk.checked;
+  darkChk.addEventListener("change", function () {
+    var dark = darkChk.checked;
+    backdropMat.color.setHex(dark ? 0x2c3847 : 0xffffff);
+    scene.background.setHex(dark ? 0x141b24 : 0xa9bccb);
+    scene.fog.color.setHex(dark ? 0x141b24 : 0xa9bccb);
+    stage.style.background = dark ? "#141b24" : "#a9bccb";
+    hemi.intensity = dark ? 0.3 : 0.5;
+    contactShadow.material.opacity = dark ? 0.55 : 0.42;
   });
   pipChk.addEventListener("change", function () {
     pip.classList.toggle("on", pipChk.checked && !!stream);
@@ -986,20 +1068,35 @@ function initApp() {
 
   /* ================= main loop ================= */
   var lastNow = performance.now();
-  var elapsed = 0;
+  var frameMs = 16, lastDropAt = 0;
+  var elapsed = 0, motionT = 0;
   function animate() {
     requestAnimationFrame(animate);
     var now = performance.now();
-    var dt = Math.min((now - lastNow) / 1000, 0.05);
+    var rawDt = (now - lastNow) / 1000;
+    var dt = Math.min(rawDt, 0.05);
     lastNow = now;
+    // adaptive resolution: step down if frames stay slow, so the
+    // viewpoint motion stays smooth on weaker GPUs
+    frameMs = frameMs * 0.95 + Math.min(rawDt * 1000, 200) * 0.05;
+    if (frameMs > 30 && pixelRatio > 1 && now - lastDropAt > 1500) {
+      pixelRatio = Math.max(1, pixelRatio - 0.25);
+      renderer.setPixelRatio(pixelRatio);
+      resize();
+      lastDropAt = now;
+      frameMs = 16;
+    }
     elapsed += dt;
+    if (motionChk.checked) motionT += dt;
     var t = elapsed;
 
     if (mode === "demo") {
-      var amp = reduced ? 0.12 : 1;
-      eyeTarget.x = Math.sin(t * 0.55) * 0.5 * halfW * amp;
-      eyeTarget.y = Math.sin(t * 0.4 + 1.2) * 0.24 * amp;
-      eyeTarget.d = 2.7 + Math.sin(t * 0.27) * 0.3 * amp;
+      var amp = reduced ? 0.15 : 1;
+      setView(
+        Math.sin(t * 0.45) * MAX_AZ * 0.85 * amp,
+        BASE_EL + Math.sin(t * 0.32 + 1) * 0.09 * amp,
+        1 + Math.sin(t * 0.23) * 0.045 * amp
+      );
     }
     if (mode === "face" && performance.now() - lastFaceAt > 1600 && lastFace) {
       setStatus("顔が見えません", "err");
@@ -1008,24 +1105,18 @@ function initApp() {
     }
 
     var k = 1 - Math.pow(0.0018, dt); // frame-rate independent smoothing
-    eye.x += (eyeTarget.x - eye.x) * k;
-    eye.y += (eyeTarget.y - eye.y) * k;
-    eye.d += (eyeTarget.d - eye.d) * k;
+    view.az += (viewTarget.az - view.az) * k;
+    view.el += (viewTarget.el - view.el) * k;
+    view.dist += (viewTarget.dist - view.dist) * k;
 
     var obj = objects[currentObj];
-    if (obj && obj.userData.update) obj.userData.update(t);
-    if (spinChk.checked && currentObj !== "robot") {
-      objRoot.rotation.y = Math.sin(t * 0.35) * 0.5;
-    } else if (spinChk.checked) {
-      objRoot.rotation.y = Math.sin(t * 0.45) * 0.28;
-    } else {
-      objRoot.rotation.y *= 0.95;
-    }
+    if (obj && obj.userData.update) obj.userData.update(motionT);
 
-    eyeDot.style.left = (50 + (eye.x / Math.max(halfW, 0.01)) * 42) + "%";
-    eyeDot.style.top = (50 - eye.y * 38) + "%";
+    eyeDot.style.left = (50 + (view.az / MAX_AZ) * 40) + "%";
+    eyeDot.style.top = (50 - (view.el - BASE_EL) * 90) + "%";
 
     updateCamera();
+    placeBlackBar();
     renderer.render(scene, camera);
   }
   selectObject("robot");
