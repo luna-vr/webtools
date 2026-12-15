@@ -30,8 +30,8 @@
     touch-action: none;
     overflow: hidden;
   }
-  /* slim bezel line: the boundary between the real room and the content,
-     which reviews of the real device say strengthens the 3D feel */
+  /* hairline at the very edge: the opening rim sits exactly on the
+     screen edge, and this keeps that boundary crisp */
   #stage::after {
     content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
     box-shadow: inset 0 0 0 1px rgba(10, 16, 24, .28), inset 0 0 42px rgba(10, 16, 24, .14);
@@ -137,6 +137,7 @@
   }
   .ghost:active, .ghost.active { background: rgba(87,200,255,.22); border-color: #57c8ff; }
   .chips { display: flex; gap: 8px; }
+  .groupLabel { font-size: 12px; color: #9fb0c3; font-weight: 600; }
   .chip {
     flex: 1; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.04);
     color: #c9d6e6; border-radius: 12px; font-size: 14px; font-weight: 700; padding: 0 6px;
@@ -177,14 +178,14 @@
   <section id="stage" aria-label="立体表示エリア">
     <canvas id="gl"></canvas>
     <div class="hud">
-      <div id="status"><span id="statusDot"></span><span id="statusText">デモ再生中</span></div>
+      <div id="status"><span id="statusDot"></span><span id="statusText">カメラ起動中…</span></div>
       <div id="eyeBox" aria-hidden="true">
         <div id="eyeTrack"><div id="eyeDot"></div></div>
         <small>視点</small>
       </div>
     </div>
     <div id="toast" role="status"></div>
-    <div id="hint">傾いた画面面が立体物を斜めに横切り、頭は手前・足は奥にあります。顔を動かすと回り込んで見えます。設定はダブルタップ／長押しで開きます。</div>
+    <div id="hint">斜めの開口部の縁は画面の縁にぴったり固定されています。顔を動かすと、箱の中と立体物だけがずれます。設定はダブルタップ／長押しで開きます。</div>
     <div id="pip"><video id="cam" playsinline muted></video><div id="faceRect"></div></div>
   </section>
 
@@ -195,9 +196,16 @@
       <button id="camBtn" type="button">カメラで顔追跡を開始</button>
     </div>
     <div class="row">
-      <button id="demoBtn" class="ghost active" type="button">デモ</button>
+      <button id="demoBtn" class="ghost" type="button">デモ</button>
       <button id="tiltBtn" class="ghost" type="button">傾きで動かす</button>
       <button id="calibBtn" class="ghost" type="button">今の位置を中央に</button>
+    </div>
+
+    <div class="groupLabel">スマホの傾き（想定）</div>
+    <div class="chips" role="group" aria-label="スマホの傾き">
+      <button class="chip" type="button" data-tilt="shallow" aria-pressed="false">浅め</button>
+      <button class="chip" type="button" data-tilt="standard" aria-pressed="true">標準</button>
+      <button class="chip" type="button" data-tilt="steep" aria-pressed="false">急め</button>
     </div>
 
     <div class="chips" role="group" aria-label="表示するもの">
@@ -224,7 +232,7 @@
     </div>
 
     <p id="note">
-      ディスプレイ面は机に対して斜めに傾き、立体物は画面に垂直ではなく、重力に対してまっすぐ立って水平な机に接地しています。そのため画面の面が立体物の腰あたりを斜めに横切り、頭側は画面より手前、足側は画面より奥になります。顔を動かすと、手前にある部分と奥にある部分で画面枠に対するずれ方が逆向きになり、上の黒帯に重なる頭側は手前に飛び出して感じられます。視聴範囲は本家（ELF-MN1）と同じく上下左右±25°程度に収めています。本家は微細なレンズで左右の目に別々の映像を届けますが、スマホの画面にはそのレンズがないため、両眼の視差までは再現できず、視点移動の視差で近づけています。カメラ映像は端末内だけで処理され、送信・保存はされません。<br>
+      斜めに切られた箱の開口部（斜めの穴）の縁が、スマホのディスプレイの縁にぴったり一致して固定されています。顔を動かしても開口部の端は画面の縁から離れず、箱の内部と立体物だけが視点に応じてずれます。立体物は重力に対してまっすぐ立って箱の床に接地し、斜めの開口面が腰あたりを横切るため、頭側は画面より手前、足側は画面より奥になります。上の黒帯も画面の縁に固定され、手前にある頭がその上に重なって飛び出して感じられます。スマホの傾きは設定で浅め・標準・急めの3パターンから選べます。ページを開くと自動でインカメラが起動して顔の位置を追跡します。視聴範囲は本家（ELF-MN1）と同じく上下左右±25°程度に収めています。本家は微細なレンズで左右の目に別々の映像を届けますが、スマホの画面にはそのレンズがないため、両眼の視差までは再現できず、視点移動の視差で近づけています。カメラ映像は端末内だけで処理され、送信・保存はされません。<br>
       参考: <a href="https://www.moguravr.com/elf-mn1-review/" target="_blank" rel="noopener">MoguLive 実機体験レポ</a> /
       <a href="https://av.watch.impress.co.jp/docs/topic/2152028.html" target="_blank" rel="noopener">AV Watch 体験レポート</a> /
       <a href="https://www.sony.jp/spatial-reality-display/products/ELF-MN1/spec/" target="_blank" rel="noopener">ソニー公式仕様</a>
@@ -268,22 +276,26 @@ function initApp() {
   });
 
   /* ================= state =================
-     The display plane leans back diagonally while the object stands
-     upright against gravity on the horizontal desk, so the plane slices
-     through the object's waist: head in front of the screen, feet
-     behind it. The camera is the viewer's eye moving within about
-     +/-25 degrees; the display frame and object stay fixed, so the
-     in-front and behind parts shift in opposite directions against
-     the frame, as they do on the real device. */
-  var mode = "demo";               // demo | face | drag | tilt
-  var BASE_EL = 0.30;              // viewer above, looking down at the tilted panel
+     The slanted opening of the diagonally cut box coincides exactly
+     with the phone display rectangle and never leaves its edges:
+     rendering uses an off-axis projection whose frustum is defined
+     by that rectangle, so anything lying in the opening plane (its
+     rim, the top black band) is pinned to the screen edges however
+     the viewpoint moves, and only the box interior and the object
+     shift. The object stands upright against gravity on the box
+     floor; the slanted opening plane slices its waist, head in
+     front of the screen, feet behind it. The eye moves within
+     about +/-25 degrees, driven by face tracking (demo / tilt are
+     fallbacks for when the camera cannot be used). */
+  var mode = "demo";               // demo | face | tilt
+  var BASE_EL = 0;                 // neutral eye: straight out from the opening
   var MAX_AZ = 0.44;               // ~25 degrees, the real viewing range
   var view = { az: 0, el: BASE_EL, dist: 1 };        // smoothed
   var viewTarget = { az: 0, el: BASE_EL, dist: 1 };
   var sensitivity = 1;
-  var barFrac = 0.20;              // top black band, fraction of panel height
+  var barFrac = 0.20;              // top black band, fraction of screen height
   var currentObj = "robot";
-  var baseRadius = 3.9, targetY = 0.04, aspect = 1;
+  var aspect = 1;
 
   function showHint(text) {
     hintEl.textContent = text;
@@ -304,7 +316,7 @@ function initApp() {
   }
   function setView(az, el, dist) {
     viewTarget.az = clamp(az, -MAX_AZ * 1.1, MAX_AZ * 1.1);
-    viewTarget.el = clamp(el, 0.02, 0.62);
+    viewTarget.el = clamp(el, -0.46, 0.46);
     viewTarget.dist = clamp(dist, 0.82, 1.18);
   }
 
@@ -320,7 +332,6 @@ function initApp() {
 
   var scene = new THREE.Scene();
   scene.background = new THREE.Color(0xa9bccb);
-  scene.fog = new THREE.Fog(0xa9bccb, 8, 16);
 
   var camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
 
@@ -373,45 +384,29 @@ function initApp() {
     g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
   });
 
-  /* ---------- studio backdrop: plain wall curving into a desk surface.
-     No box, no walls around the object: the ground runs out to the
-     screen edges like the desk the real display sits on. ---------- */
+  /* ---------- the diagonally cut box ----------
+     Cross-section is a wedge: horizontal floor, vertical back wall,
+     and the slanted opening joining the floor's front edge to the
+     back wall's top edge; the side walls are triangles. The opening
+     rectangle IS the display rectangle (width follows the viewport
+     aspect, height fixed), so its rim coincides with the screen
+     edges. The phone's assumed lean is one of three presets; a
+     steeper lean makes the box deeper and its back wall lower,
+     while the opening size -- and therefore the object's size on
+     screen -- stays the same. */
   var GROUND_Y = -0.95;
-  var backdropMat;
-  (function buildBackdrop() {
-    var profile = []; // [z, y] from front floor, curving up into the back wall
-    profile.push([4.6, GROUND_Y], [1.5, GROUND_Y], [-1.2, GROUND_Y]);
-    for (var i = 1; i <= 10; i++) {
-      var th = -Math.PI / 2 - (i / 10) * (Math.PI / 2);
-      profile.push([-1.2 + 1.2 * Math.cos(th), GROUND_Y + 1.2 + 1.2 * Math.sin(th)]);
-    }
-    profile.push([-2.4, 1.6], [-2.4, 3.6]);
-    var W = 7, pos = [], col = [], idx = [];
-    var cFloor = new THREE.Color(0x8499ad), cWall = new THREE.Color(0xb4c6d4), cTop = new THREE.Color(0x93aabd);
-    profile.forEach(function (p, i) {
-      var z = p[0], y = p[1];
-      var c = y <= GROUND_Y + 0.01 ? cFloor
-        : y < 0.6 ? cFloor.clone().lerp(cWall, (y - GROUND_Y) / 1.55)
-        : cWall.clone().lerp(cTop, Math.min(1, (y - 0.6) / 3));
-      pos.push(-W, y, z, W, y, z);
-      col.push(c.r, c.g, c.b, c.r, c.g, c.b);
-      if (i > 0) {
-        var a = (i - 1) * 2;
-        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      }
-    });
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    backdropMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
-    var mesh = new THREE.Mesh(geo, backdropMat);
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-  })();
+  var TILTS = { shallow: 0.44, standard: 0.66, steep: 0.87 }; // ~25 / 38 / 50 deg from vertical
+  var tilt = TILTS.standard;
+  var SCREEN_H = 2.35;             // opening height along the slanted plane
+  var SLICE_Y = -0.15;             // opening plane crosses the object axis here
+  var EYE_DIST = 3.1;              // neutral eye distance from the opening plane
+  var screenW = SCREEN_H;
+  var screenCenter = new THREE.Vector3();
+  var basisU = new THREE.Vector3(1, 0, 0);   // screen right
+  var basisV = new THREE.Vector3(0, 1, 0);   // screen up, along the slant
+  var basisN = new THREE.Vector3(0, 0, 1);   // out of the screen, toward the viewer
 
-  // soft contact shadow under the object, grounding it on the desk
+  // soft contact shadow under the object, grounding it on the box floor
   var contactShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
     new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.42, depthWrite: false })
@@ -420,169 +415,138 @@ function initApp() {
   contactShadow.position.y = GROUND_Y + 0.003;
   scene.add(contactShadow);
 
-  /* ---------- the tilted display panel ----------
-     The panel leans back ~38 degrees from vertical, its bottom edge on
-     the desk in front of the object's feet and its top edge far behind
-     the object's head. The plane passes through the object at waist
-     height (y = -0.25 at z = 0): everything above that slice is on the
-     viewer's side of the glass, everything below is behind it. The
-     glass is a translucent sheet, so depth testing alone splits the
-     object -- the head occludes the glass and stays vivid, the legs
-     are seen through it and washed pale, and the tint boundary curves
-     diagonally across the body where the plane cuts it. The black
-     band sits on the panel behind the head, so the head pops out in
-     front of it. Easel rails and back posts outline the wedge profile
-     from the side, like the hand-drawn sketch. */
-  var TILT = 0.66;                                  // panel lean, rad from vertical
-  var PANEL_BOTTOM_Y = GROUND_Y + 0.02, PANEL_TOP_Y = 1.12;
-  var PANEL_H = (PANEL_TOP_Y - PANEL_BOTTOM_Y) / Math.cos(TILT);
-  var SLICE_Y = -0.25;                              // plane crosses z=0 here
-  var panelCenterY = (PANEL_TOP_Y + PANEL_BOTTOM_Y) / 2;
-  var panelCenterZ = -(panelCenterY - SLICE_Y) * Math.tan(TILT);
-  var panelBottomZ = -(PANEL_BOTTOM_Y - SLICE_Y) * Math.tan(TILT);
-  var panelTopZ = -(PANEL_TOP_Y - SLICE_Y) * Math.tan(TILT);
-  var panelW = 2.4;
-
+  // things lying in the opening plane: pinned to the screen edges
   var displayGroup = new THREE.Group();
-  displayGroup.position.set(0, panelCenterY, panelCenterZ);
-  displayGroup.rotation.x = -TILT;                  // top edge away, face up toward viewer
   scene.add(displayGroup);
-
-  var glassTex = makeTex(512, 512, function (g, w, h) {
-    g.fillStyle = "rgba(168,203,224,0.16)";
-    g.fillRect(0, 0, w, h);
-    var shade = g.createLinearGradient(0, 0, 0, h);
-    shade.addColorStop(0, "rgba(255,255,255,0.05)");
-    shade.addColorStop(1, "rgba(64,94,120,0.13)");
-    g.fillStyle = shade; g.fillRect(0, 0, w, h);
-    // diagonal sheen streaks so the sheet reads as a slanted surface
-    g.save();
-    g.translate(w / 2, h / 2); g.rotate(-0.52);
-    var sheen = g.createLinearGradient(-w * 0.42, 0, w * 0.1, 0);
-    sheen.addColorStop(0, "rgba(255,255,255,0)");
-    sheen.addColorStop(0.55, "rgba(255,255,255,0.20)");
-    sheen.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = sheen; g.fillRect(-w * 0.42, -h, w * 0.52, h * 2);
-    var sheen2 = g.createLinearGradient(w * 0.16, 0, w * 0.34, 0);
-    sheen2.addColorStop(0, "rgba(255,255,255,0)");
-    sheen2.addColorStop(0.5, "rgba(255,255,255,0.10)");
-    sheen2.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = sheen2; g.fillRect(w * 0.16, -h, w * 0.18, h * 2);
-    g.restore();
-    g.strokeStyle = "rgba(255,255,255,0.38)"; g.lineWidth = 3;
-    g.strokeRect(9, 9, w - 18, h - 18);
-  });
-  var glass = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({
-      map: glassTex, transparent: true, depthWrite: false,
-      side: THREE.DoubleSide, fog: false
-    })
-  );
-  glass.renderOrder = 20;
-  displayGroup.add(glass);
 
   var blackBar = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ color: 0x030405, fog: false })
+    new THREE.MeshBasicMaterial({ color: 0x030405 })
   );
-  blackBar.position.z = -0.015;                     // on the panel, behind the head
   displayGroup.add(blackBar);
 
-  var bezelMat = new THREE.MeshStandardMaterial({ color: 0x1d2836, roughness: 0.35, metalness: 0.55 });
-  var glowEdgeMat = new THREE.MeshBasicMaterial({
-    color: 0x7fdcff, transparent: true, opacity: 0.5, fog: false
-  });
-  var unitBox = new THREE.BoxGeometry(1, 1, 1);
-  function panelBar(mat) {
-    var m = new THREE.Mesh(unitBox, mat);
-    m.castShadow = true;
-    displayGroup.add(m);
-    return m;
-  }
-  var bezelTop = panelBar(bezelMat), bezelBottom = panelBar(bezelMat);
-  var bezelLeft = panelBar(bezelMat), bezelRight = panelBar(bezelMat);
-  var glowTop = panelBar(glowEdgeMat), glowBottom = panelBar(glowEdgeMat);
-  var glowLeft = panelBar(glowEdgeMat), glowRight = panelBar(glowEdgeMat);
-  [glowTop, glowBottom, glowLeft, glowRight].forEach(function (m) { m.castShadow = false; });
-
-  // glowing slice ring where the plane cuts the object, in the plane itself
+  // glowing ring where the opening plane cuts the object; it sits in
+  // the plane, so it stays fixed on screen while the body shifts
+  // through it as the viewpoint moves
   var sliceRing = new THREE.Mesh(
     new THREE.TorusGeometry(1, 0.02, 10, 72),
     new THREE.MeshBasicMaterial({
-      color: 0x63e6ff, transparent: true, opacity: 0.42,
-      depthWrite: false, fog: false
+      color: 0x63e6ff, transparent: true, opacity: 0.42, depthWrite: false
     })
   );
-  sliceRing.position.set(0,
-    (SLICE_Y - panelCenterY) * Math.cos(TILT) - (0 - panelCenterZ) * Math.sin(TILT),
-    0.006);
   sliceRing.renderOrder = 21;
   displayGroup.add(sliceRing);
 
-  // easel stand: desk rails + vertical back posts forming the wedge outline
-  var beamMat = new THREE.MeshStandardMaterial({ color: 0x2a3646, roughness: 0.4, metalness: 0.6 });
-  var unitCyl = new THREE.CylinderGeometry(1, 1, 1, 14);
-  function makeBeam() {
-    var m = new THREE.Mesh(unitCyl, beamMat);
-    m.castShadow = true; m.receiveShadow = true;
-    scene.add(m);
-    return m;
+  function gridTex(base, line) {
+    var t = makeTex(256, 256, function (g, w, h) {
+      g.fillStyle = base; g.fillRect(0, 0, w, h);
+      g.strokeStyle = line; g.lineWidth = 2;
+      for (var i = 0; i <= 4; i++) {
+        g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.stroke();
+        g.beginPath(); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke();
+      }
+    });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
   }
-  var railL = makeBeam(), railR = makeBeam();       // bottom-front to bottom-back, on the desk
-  var postL = makeBeam(), postR = makeBeam();       // desk up to the panel's top corners
-  var crossBack = makeBeam();                       // between the back posts at desk level
-  var _dir = new THREE.Vector3(), _mid = new THREE.Vector3(), _upAxis = new THREE.Vector3(0, 1, 0);
-  function setBeam(mesh, ax, ay, az, bx, by, bz, r) {
-    _dir.set(bx - ax, by - ay, bz - az);
-    var len = _dir.length();
-    _mid.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
-    mesh.position.copy(_mid);
-    mesh.quaternion.setFromUnitVectors(_upAxis, _dir.normalize());
-    mesh.scale.set(r, len, r);
+  var floorTex = gridTex("#8499ad", "rgba(255,255,255,0.16)");
+  var backTex = gridTex("#b7c8d6", "rgba(70,95,120,0.14)");
+  var sideTex = gridTex("#9db2c2", "rgba(255,255,255,0.13)");
+  var floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 1, metalness: 0 });
+  var backMat = new THREE.MeshStandardMaterial({ map: backTex, roughness: 1, metalness: 0 });
+  var sideMat = new THREE.MeshStandardMaterial({
+    map: sideTex, roughness: 1, metalness: 0, side: THREE.DoubleSide
+  });
+  var boxMats = [floorMat, backMat, sideMat];
+
+  var floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), floorMat);
+  floorMesh.rotation.x = -Math.PI / 2;
+  floorMesh.receiveShadow = true;
+  scene.add(floorMesh);
+  var backMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), backMat);
+  backMesh.receiveShadow = true;
+  scene.add(backMesh);
+
+  function makeSideWall() {
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1], 2));
+    var mesh = new THREE.Mesh(geo, sideMat);
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return mesh;
   }
-  var pads = [];
-  for (var pi = 0; pi < 4; pi++) {
-    var pad = new THREE.Mesh(unitCyl, beamMat);
-    pad.receiveShadow = true;
-    scene.add(pad); pads.push(pad);
-  }
+  var sideL = makeSideWall(), sideR = makeSideWall();
+
+  // interior corner lines: these are inside the box, so they shift
+  // with the viewpoint and make the depth readable
+  var cornerGeo = new THREE.BufferGeometry();
+  cornerGeo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(30), 3));
+  var cornerLines = new THREE.LineSegments(cornerGeo, new THREE.LineBasicMaterial({
+    color: 0x4c6076, transparent: true, opacity: 0.55
+  }));
+  cornerLines.frustumCulled = false;
+  scene.add(cornerLines);
 
   function updateBlackBar() {
-    var barH = PANEL_H * barFrac;
+    var barH = SCREEN_H * barFrac;
     blackBar.visible = barFrac > 0.002;
-    blackBar.scale.set(panelW, Math.max(barH, 0.001), 1);
-    blackBar.position.y = PANEL_H / 2 - barH / 2;
+    blackBar.scale.set(screenW, Math.max(barH, 0.001), 1);
+    blackBar.position.set(0, SCREEN_H / 2 - barH / 2, 0);
   }
-  function layoutPanel(w) {
-    panelW = w;
-    var hw = w / 2, hh = PANEL_H / 2, bez = 0.055;
-    glass.scale.set(w, PANEL_H, 1);
-    bezelTop.scale.set(w + bez, bez, 0.05);    bezelTop.position.set(0, hh, 0);
-    bezelBottom.scale.set(w + bez, bez, 0.05); bezelBottom.position.set(0, -hh, 0);
-    bezelLeft.scale.set(bez, PANEL_H, 0.05);   bezelLeft.position.set(-hw, 0, 0);
-    bezelRight.scale.set(bez, PANEL_H, 0.05);  bezelRight.position.set(hw, 0, 0);
-    var gi = 0.04, gt = 0.013;
-    glowTop.scale.set(w - gi * 2, gt, 0.01);    glowTop.position.set(0, hh - gi, 0.028);
-    glowBottom.scale.set(w - gi * 2, gt, 0.01); glowBottom.position.set(0, -hh + gi, 0.028);
-    glowLeft.scale.set(gt, PANEL_H - gi * 2, 0.01);  glowLeft.position.set(-hw + gi, 0, 0.028);
-    glowRight.scale.set(gt, PANEL_H - gi * 2, 0.01); glowRight.position.set(hw - gi, 0, 0.028);
+
+  function setSideWall(mesh, x, frontZ, backZ, topY) {
+    var a = mesh.geometry.attributes.position.array;
+    a[0] = x; a[1] = GROUND_Y; a[2] = frontZ;
+    a[3] = x; a[4] = GROUND_Y; a[5] = backZ;
+    a[6] = x; a[7] = topY;     a[8] = backZ;
+    mesh.geometry.attributes.position.needsUpdate = true;
+    mesh.geometry.computeVertexNormals();
+    mesh.geometry.computeBoundingSphere();
+  }
+
+  function layoutBox() {
+    screenW = SCREEN_H * aspect;
+    var hw = screenW / 2;
+    var cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+    var topY = GROUND_Y + SCREEN_H * cosT;
+    var cy = GROUND_Y + SCREEN_H * cosT / 2;
+    var cz = (SLICE_Y - cy) * Math.tan(tilt);
+    var frontZ = cz + SCREEN_H * sinT / 2;   // bottom edge of the opening
+    var backZ = cz - SCREEN_H * sinT / 2;    // top edge / back wall plane
+    screenCenter.set(0, cy, cz);
+    basisU.set(1, 0, 0);
+    basisV.set(0, cosT, -sinT);
+    basisN.set(0, sinT, cosT);
+    displayGroup.position.copy(screenCenter);
+    displayGroup.rotation.x = -tilt;
+    sliceRing.position.set(0, (SLICE_Y - cy) / cosT, 0.004);
     updateBlackBar();
-    // stand geometry in world space, following the panel corners
-    setBeam(railL, -hw, PANEL_BOTTOM_Y, panelBottomZ, -hw, PANEL_BOTTOM_Y, panelTopZ, 0.026);
-    setBeam(railR,  hw, PANEL_BOTTOM_Y, panelBottomZ,  hw, PANEL_BOTTOM_Y, panelTopZ, 0.026);
-    setBeam(postL, -hw, PANEL_BOTTOM_Y, panelTopZ, -hw, PANEL_TOP_Y, panelTopZ, 0.026);
-    setBeam(postR,  hw, PANEL_BOTTOM_Y, panelTopZ,  hw, PANEL_TOP_Y, panelTopZ, 0.026);
-    setBeam(crossBack, -hw, PANEL_BOTTOM_Y, panelTopZ, hw, PANEL_BOTTOM_Y, panelTopZ, 0.02);
-    var padPos = [
-      [-hw, panelBottomZ], [hw, panelBottomZ], [-hw, panelTopZ], [hw, panelTopZ]
+
+    floorMesh.position.set(0, GROUND_Y, (frontZ + backZ) / 2);
+    floorMesh.scale.set(screenW, frontZ - backZ, 1);
+    backMesh.position.set(0, (GROUND_Y + topY) / 2, backZ);
+    backMesh.scale.set(screenW, topY - GROUND_Y, 1);
+    setSideWall(sideL, -hw, frontZ, backZ, topY);
+    setSideWall(sideR, hw, frontZ, backZ, topY);
+
+    var c = cornerGeo.attributes.position.array;
+    var pts = [
+      -hw, GROUND_Y, backZ,   hw, GROUND_Y, backZ,    // floor / back
+      -hw, GROUND_Y, backZ,  -hw, topY, backZ,        // back / left
+       hw, GROUND_Y, backZ,   hw, topY, backZ,        // back / right
+      -hw, GROUND_Y, frontZ, -hw, GROUND_Y, backZ,    // floor / left
+       hw, GROUND_Y, frontZ,  hw, GROUND_Y, backZ     // floor / right
     ];
-    pads.forEach(function (pad, i) {
-      pad.position.set(padPos[i][0], GROUND_Y + 0.014, padPos[i][1]);
-      pad.scale.set(0.075, 0.028, 0.075);
-    });
+    for (var i = 0; i < pts.length; i++) c[i] = pts[i];
+    cornerGeo.attributes.position.needsUpdate = true;
+
+    floorTex.repeat.set(Math.max(1, screenW / 0.6), Math.max(1, (frontZ - backZ) / 0.6));
+    backTex.repeat.set(Math.max(1, screenW / 0.6), Math.max(1, (topY - GROUND_Y) / 0.6));
+    sideTex.repeat.set(Math.max(1, (frontZ - backZ) / 0.6), Math.max(1, (topY - GROUND_Y) / 0.6));
   }
-  layoutPanel(panelW);
+  layoutBox();
 
   /* ================= objects ================= */
   var objects = {};
@@ -677,7 +641,7 @@ function initApp() {
       // eye contact: the head turns to face wherever the viewer is,
       // the moment reviewers singled out on the real device
       head.rotation.y = clamp(view.az * 0.9, -0.55, 0.55);
-      head.rotation.x = clamp(-(view.el - 0.10) * 0.7, -0.38, 0.22);
+      head.rotation.x = clamp(-0.14 - view.el * 0.7, -0.45, 0.2);
       armR.rotation.z = 0.35 + Math.sin(t * 2.2) * 0.45 - 0.9; // waving
       armR.rotation.x = Math.sin(t * 2.2) * 0.15;
       armL.rotation.z = -0.35 + Math.sin(t * 1.6 + 1) * 0.12;
@@ -837,9 +801,9 @@ function initApp() {
   objects.planet = buildPlanet();
   Object.keys(objects).forEach(function (k) { objRoot.add(objects[k]); });
 
-  /* Placement: feet/base on the horizontal ground plane, object upright
-     against gravity and centered so the tilted panel slices its waist,
-     head in front of the glass and overlapping the black band.
+  /* Placement: feet/base on the box floor, object upright against
+     gravity and centered so the slanted opening plane slices its
+     waist, head in front of the screen and overlapping the black band.
      scale, rootY, contact-shadow width, slice-ring radius */
   var placement = {
     robot:   { s: 1.12, y: GROUND_Y + 0.805 * 1.12, shadow: 1.25, ring: 0.44 },
@@ -851,16 +815,20 @@ function initApp() {
     currentObj = name;
     Object.keys(objects).forEach(function (k) { objects[k].visible = k === name; });
     var p = placement[name];
-    objRoot.scale.setScalar(p.s);
-    objRoot.position.set(0, p.y, 0);
-    contactShadow.scale.set(p.shadow, p.shadow * 0.72, 1);
-    sliceRing.scale.set(p.ring, p.ring, 1);
+    // narrow (portrait) openings are much narrower than they are
+    // tall, so shrink the object a little there to keep it inside
+    // the rim instead of clipping against the screen edges
+    var fit = clamp(aspect * 0.55 + 0.62, 0.86, 1);
+    objRoot.scale.setScalar(p.s * fit);
+    objRoot.position.set(0, GROUND_Y + (p.y - GROUND_Y) * fit, 0);
+    contactShadow.scale.set(p.shadow * fit, p.shadow * fit * 0.72, 1);
+    sliceRing.scale.set(p.ring * fit, p.ring * fit, 1);
     rim.color.setHex(accentByObj[name]);
-    document.querySelectorAll(".chip").forEach(function (chip) {
+    document.querySelectorAll("[data-obj]").forEach(function (chip) {
       chip.setAttribute("aria-pressed", chip.dataset.obj === name ? "true" : "false");
     });
   }
-  document.querySelectorAll(".chip").forEach(function (chip) {
+  document.querySelectorAll("[data-obj]").forEach(function (chip) {
     chip.addEventListener("click", function () { selectObject(chip.dataset.obj); });
   });
 
@@ -871,30 +839,42 @@ function initApp() {
     renderer.setSize(w, h, false);
     aspect = w / h;
     camera.aspect = aspect;
-    camera.updateProjectionMatrix();
-    // Frame the whole tilted panel with the desk in front of it: panel
-    // top and the grounded feet both in view, panel width following the
-    // viewport like a real screen (narrow in portrait, wide in landscape).
-    var halfH = clamp(0.78 / aspect, 1.38, 1.58);
-    baseRadius = halfH / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    targetY = 0.04;
-    layoutPanel(clamp(halfH * aspect * 2 * 0.92, 1.15, 3.35));
+    // The opening rectangle follows the viewport aspect exactly, so
+    // its rim stays glued to the screen edges at any size.
+    layoutBox();
+    selectObject(currentObj);
   }
   window.addEventListener("resize", resize);
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
   resize();
 
+  var _basis = new THREE.Matrix4();
   function updateCamera() {
-    // The eye moves, the tilted panel and the upright object do not:
-    // world up stays image up, so the object always stands vertical
-    // while the panel is seen obliquely, leaning away.
-    var r = baseRadius * view.dist;
-    camera.position.set(
-      Math.sin(view.az) * Math.cos(view.el) * r,
-      targetY + Math.sin(view.el) * r,
-      -0.05 + Math.cos(view.az) * Math.cos(view.el) * r
+    // Off-axis projection through the opening rectangle: the camera
+    // axes stay aligned with the screen (right / up-the-slant / out),
+    // only the eye point moves, and the frustum is the pyramid from
+    // the eye through the rectangle. The rectangle therefore maps to
+    // the full viewport at every viewpoint -- its rim cannot leave
+    // the screen edges -- while the interior and the object, lying
+    // behind and in front of the plane, shift against it.
+    var d = EYE_DIST * view.dist;
+    var ex = Math.tan(view.az) * d;
+    var ey = Math.tan(view.el) * d;
+    camera.position.copy(screenCenter)
+      .addScaledVector(basisU, ex)
+      .addScaledVector(basisV, ey)
+      .addScaledVector(basisN, d);
+    _basis.makeBasis(basisU, basisV, basisN);
+    camera.quaternion.setFromRotationMatrix(_basis);
+    var near = 0.3, far = 30, k = near / d;
+    camera.projectionMatrix.makePerspective(
+      (-screenW / 2 - ex) * k, (screenW / 2 - ex) * k,
+      (SCREEN_H / 2 - ey) * k, (-SCREEN_H / 2 - ey) * k,
+      near, far
     );
-    camera.lookAt(0, targetY, -0.05);
+    if (camera.projectionMatrixInverse) {
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
     camera.updateMatrixWorld();
   }
 
@@ -914,32 +894,32 @@ function initApp() {
     if (e.key === "Escape") setSettings(false);
   });
 
-  /* ================= input: drag ================= */
-  var dragging = false;
+  /* ================= input: open settings =================
+     No finger-drag viewpoint: the viewpoint follows the face only
+     (demo / tilt are fallbacks). Taps on the stage do nothing but
+     open the settings sheet, by double-tap or long-press. */
+  var pressing = false;
   var pressAt = 0, pressX = 0, pressY = 0, longTimer = null, lastTapAt = 0, lastTapX = 0, lastTapY = 0;
   stage.addEventListener("pointerdown", function (e) {
-    dragging = true;
+    pressing = true;
     pressAt = performance.now(); pressX = e.clientX; pressY = e.clientY;
     clearTimeout(longTimer);
     longTimer = setTimeout(function () {
-      if (dragging && Math.hypot(pressX - e.clientX, pressY - e.clientY) < 14) {
-        dragging = false;
+      if (pressing) {
+        pressing = false;
         setSettings(true);
         toast("設定を開きました");
       }
     }, 560);
-    stage.setPointerCapture(e.pointerId);
-    dragTo(e);
   });
   stage.addEventListener("pointermove", function (e) {
     if (Math.hypot(e.clientX - pressX, e.clientY - pressY) > 14) clearTimeout(longTimer);
-    if (dragging) dragTo(e);
   });
   stage.addEventListener("pointerup", function (e) {
     clearTimeout(longTimer);
     var quick = performance.now() - pressAt < 320;
     var still = Math.hypot(e.clientX - pressX, e.clientY - pressY) < 14;
-    dragging = false;
+    pressing = false;
     if (quick && still) {
       var now = performance.now();
       if (now - lastTapAt < 380 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 60) {
@@ -953,7 +933,7 @@ function initApp() {
   });
   stage.addEventListener("pointercancel", function () {
     clearTimeout(longTimer);
-    dragging = false;
+    pressing = false;
   });
   stage.addEventListener("dblclick", function (e) {
     e.preventDefault();
@@ -965,24 +945,13 @@ function initApp() {
     }
   });
   stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-  function dragTo(e) {
-    var r = stage.getBoundingClientRect();
-    var nx = (e.clientX - r.left) / r.width - 0.5;
-    var ny = (e.clientY - r.top) / r.height - 0.5;
-    if (mode !== "drag") {
-      setMode("drag");
-      setStatus("ドラッグで視点移動中");
-      showHint("ドラッグした方向へ回り込む視点になります。画面より手前の頭と、奥の足では、枠に対するずれ方が逆向きになります。");
-    }
-    setView(nx * 0.95 * sensitivity, BASE_EL - ny * 0.55 * sensitivity, 1);
-  }
 
   /* ================= input: demo / tilt ================= */
   demoBtn.addEventListener("click", function () {
     stopCamera();
     setMode("demo");
     setStatus("デモ再生中");
-    showHint("傾いた画面面が立体物を斜めに横切り、頭は手前・足は奥にあります。視点がゆっくり回り込んでいます。");
+    showHint("デモ再生中です。開口部の縁は画面の縁に固定されたまま、箱の中と立体物だけがずれます。");
   });
 
   var tiltBase = null;
@@ -1116,8 +1085,9 @@ function initApp() {
 
   function startCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setStatus("カメラを使えません", "err");
-      toast("この環境ではカメラを使えません。ドラッグで試せます");
+      setMode("demo");
+      setStatus("カメラが使えないためデモ再生中", "err");
+      showHint("この環境ではカメラを使えないため、デモで視点が動いています。設定（ダブルタップ／長押し）から「傾きで動かす」も選べます。");
       return;
     }
     camBtn.disabled = true;
@@ -1137,19 +1107,21 @@ function initApp() {
       calib = null; lastFace = null;
       setMode("face");
       setStatus("顔を探しています…");
-      showHint("顔を左右・上下に動かすと、画面より手前の頭と奥の足が逆向きにずれて、傾いた画面面を横切る立体感が見えます。近づくと少し大きく見えます。");
+      showHint("顔を左右・上下に動かしてみてください。開口部の縁は画面の縁から離れず、箱の中と、画面より手前の頭・奥の足が逆向きにずれます。近づくと少し大きく見えます。");
       var start = ("FaceDetector" in window)
         ? Promise.resolve().then(startNativeDetector)
         : startMediaPipe();
       return start.catch(function () {
-        setStatus("顔検出を使えません", "err");
-        showHint("顔検出を読み込めませんでした。画面のドラッグや「傾きで動かす」で視点を動かせます。");
+        setMode("demo");
+        setStatus("顔検出が使えないためデモ再生中", "err");
+        showHint("顔検出を読み込めなかったため、デモで視点が動いています。設定（ダブルタップ／長押し）から「傾きで動かす」も選べます。");
         toast("顔検出を使えませんでした");
       });
     }).catch(function () {
       camBtn.disabled = false;
-      setStatus("カメラが許可されませんでした", "err");
-      showHint("カメラの許可を確認してください。許可できない場合は、画面のドラッグや「傾きで動かす」でも同じ視点移動を試せます。");
+      setMode("demo");
+      setStatus("カメラが使えないためデモ再生中", "err");
+      showHint("カメラが許可されなかったため、デモで視点が動いています。顔追跡を使う場合はカメラを許可して、設定からもう一度開始してください。");
       toast("カメラを使えませんでした");
     });
   }
@@ -1172,7 +1144,7 @@ function initApp() {
       stopCamera();
       setMode("demo");
       setStatus("デモ再生中");
-      showHint("顔追跡を止めました。画面をドラッグするか、もう一度カメラを開始してください。");
+      showHint("顔追跡を止めました。デモで視点が動いています。設定からもう一度カメラを開始できます。");
     } else {
       startCamera();
     }
@@ -1201,11 +1173,20 @@ function initApp() {
     document.getElementById("barOut").textContent = barInput.value + "%";
     updateBlackBar();
   });
+  document.querySelectorAll("[data-tilt]").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      tilt = TILTS[chip.dataset.tilt];
+      document.querySelectorAll("[data-tilt]").forEach(function (c) {
+        c.setAttribute("aria-pressed", c === chip ? "true" : "false");
+      });
+      layoutBox();
+      toast("スマホの傾きを「" + chip.textContent + "」にしました");
+    });
+  });
   darkChk.addEventListener("change", function () {
     var dark = darkChk.checked;
-    backdropMat.color.setHex(dark ? 0x2c3847 : 0xffffff);
+    boxMats.forEach(function (m) { m.color.setHex(dark ? 0x46586c : 0xffffff); });
     scene.background.setHex(dark ? 0x141b24 : 0xa9bccb);
-    scene.fog.color.setHex(dark ? 0x141b24 : 0xa9bccb);
     stage.style.background = dark ? "#141b24" : "#a9bccb";
     hemi.intensity = dark ? 0.3 : 0.5;
     contactShadow.material.opacity = dark ? 0.55 : 0.42;
@@ -1261,13 +1242,16 @@ function initApp() {
     if (obj && obj.userData.update) obj.userData.update(motionT);
 
     eyeDot.style.left = (50 + (view.az / MAX_AZ) * 40) + "%";
-    eyeDot.style.top = (50 - (view.el - BASE_EL) * 90) + "%";
+    eyeDot.style.top = (50 - view.el * 90) + "%";
 
     updateCamera();
     renderer.render(scene, camera);
   }
   selectObject("robot");
   animate();
+  // Face tracking starts as soon as the page opens; if the camera
+  // cannot be used, startCamera falls back to the demo viewpoint.
+  startCamera();
 }
 // Load three.js after first paint so the page shell appears immediately.
 (function () {
