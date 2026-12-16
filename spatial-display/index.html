@@ -232,7 +232,7 @@
     </div>
 
     <p id="note">
-      青い箱はスマホの向こう側にあります。斜めに切られた箱の開口部の縁と四隅はスマホのディスプレイの縁にぴったり一致して固定され、顔を動かしても画面の縁から離れません。箱の青い縁は画面上側の左右の角から斜め内側へ下り、画面高さ約58%の左右の点で水平線に集まってから、斜め外側へ下って画面下側の左右の角へ向かいます。この水平線は奥壁と床の境目で、立体物の腰あたりの後ろを横切ります。視点を変えると箱の内部と立体物だけがずれます。立体物は重力に対してまっすぐ立って箱の床に接地し、上の黒帯には頭側が手前に被って飛び出して感じられます。スマホの傾きは設定で浅め・標準・急めの3パターンから選べます。ページを開くと自動でインカメラが起動して顔の位置を追跡します。視聴範囲は本家（ELF-MN1）と同じく上下左右±25°程度に収めています。本家は微細なレンズで左右の目に別々の映像を届けますが、スマホの画面にはそのレンズがないため、両眼の視差までは再現できず、視点移動の視差で近づけています。カメラ映像は端末内だけで処理され、送信・保存はされません。<br>
+      青い箱はスマホの向こう側にあります。斜めに切られた箱の開口部の縁と四隅はスマホのディスプレイの縁にぴったり一致して固定され、顔を動かしても画面の縁から離れません。箱の青い縁は画面上側の左右の角から斜め内側へ下り、画面高さ約58%の左右の点で水平線に集まってから、斜め外側へ下って画面下側の左右の角へ向かいます。この水平線は奥壁と床の境目で、立体物の腰あたりの後ろを横切ります。視点を変えると箱の内部と立体物だけがずれます。立体物は重力に対してまっすぐ立って箱の床に接地し、上の黒帯には頭側が手前に被って飛び出して感じられます。スマホの傾きは設定で浅め・標準・急めの3パターンから選べます。ページを開くと自動でインカメラが起動して顔の位置を追跡します。顔の移動量は、視点が画面の開口部の内側に収まる範囲へ変換しています。本家は微細なレンズで左右の目に別々の映像を届けますが、スマホの画面にはそのレンズがないため、両眼の視差までは再現できず、視点移動の視差で近づけています。カメラ映像は端末内だけで処理され、送信・保存はされません。<br>
       参考: <a href="https://www.moguravr.com/elf-mn1-review/" target="_blank" rel="noopener">MoguLive 実機体験レポ</a> /
       <a href="https://av.watch.impress.co.jp/docs/topic/2152028.html" target="_blank" rel="noopener">AV Watch 体験レポート</a> /
       <a href="https://www.sony.jp/spatial-reality-display/products/ELF-MN1/spec/" target="_blank" rel="noopener">ソニー公式仕様</a>
@@ -285,14 +285,25 @@ function initApp() {
      shift. The whole blue box sits beyond the phone; only the
      object, standing upright against gravity on the box floor,
      reaches toward the viewer far enough for its head to overlap
-     the top black band. The eye moves within
-     about +/-25 degrees, driven by face tracking (demo / tilt are
-     fallbacks for when the camera cannot be used). */
+     the top black band.
+
+     The eye offset is limited as a fraction of the opening itself
+     (62% of the half-width, 48% of the half-height), not as a
+     fixed angle. A fixed +/-25 degree eye swing is wider than a
+     portrait phone opening: the eye projection then leaves the
+     rectangle, the back-bottom corners are pushed off-screen, and
+     the blue edges no longer converge on the horizontal
+     back-wall/floor boundary inside the display. Keeping the eye
+     projection inside the opening keeps every box corner visible
+     at the left-up / right-up / left-down / right-down extremes,
+     while the opening corners stay glued to the display corners.
+     Face tracking drives the viewpoint; demo / tilt are fallbacks
+     for when the camera cannot be used. */
   var mode = "demo";               // demo | face | tilt
-  var BASE_EL = 0;                 // neutral eye: straight out from the opening
-  var MAX_AZ = 0.44;               // ~25 degrees, the real viewing range
-  var view = { az: 0, el: BASE_EL, dist: 1 };        // smoothed
-  var viewTarget = { az: 0, el: BASE_EL, dist: 1 };
+  var MAX_EYE_X_FRAC = 0.31;       // of opening width  (= 62% of half-width)
+  var MAX_EYE_Y_FRAC = 0.24;       // of opening height (= 48% of half-height)
+  var view = { az: 0, el: 0, dist: 1 };        // smoothed
+  var viewTarget = { az: 0, el: 0, dist: 1 };
   var sensitivity = 1;
   var barFrac = 0.24;              // top black band, fraction of screen height
   var currentObj = "robot";
@@ -315,9 +326,20 @@ function initApp() {
     demoBtn.classList.toggle("active", m === "demo");
     tiltBtn.classList.toggle("active", m === "tilt");
   }
+  // Angular limits derived from the opening size, so the same
+  // normalized eye offset is used on portrait and landscape
+  // displays. screenW / SCREEN_H / EYE_DIST are assigned during
+  // scene setup below, before any viewpoint input is accepted.
+  function viewLimits() {
+    return {
+      az: Math.atan(screenW * MAX_EYE_X_FRAC / EYE_DIST),
+      el: Math.atan(SCREEN_H * MAX_EYE_Y_FRAC / EYE_DIST)
+    };
+  }
   function setView(az, el, dist) {
-    viewTarget.az = clamp(az, -MAX_AZ * 1.1, MAX_AZ * 1.1);
-    viewTarget.el = clamp(el, -0.46, 0.46);
+    var lim = viewLimits();
+    viewTarget.az = clamp(az, -lim.az, lim.az);
+    viewTarget.el = clamp(el, -lim.el, lim.el);
     viewTarget.dist = clamp(dist, 0.82, 1.18);
   }
 
@@ -420,9 +442,12 @@ function initApp() {
   var displayGroup = new THREE.Group();
   scene.add(displayGroup);
 
+  // The black band lies in the opening plane and writes depth, so
+  // parts of the object behind the plane are occluded by it and
+  // only the part reaching in front of the plane overlaps it.
   var blackBar = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ color: 0x030405, depthWrite: false })
+    new THREE.MeshBasicMaterial({ color: 0x030405 })
   );
   blackBar.renderOrder = 2;
   displayGroup.add(blackBar);
@@ -489,14 +514,18 @@ function initApp() {
   // diagonally outward to the bottom screen corners. They lie
   // inside the box beyond the phone, so they shift with the
   // viewpoint while their endpoints stay on the screen corners.
-  // renderOrder puts them over the black band (which writes no
-  // depth) but the depth test still hides them behind the object,
-  // so the horizontal boundary passes behind its waist.
-  var edgeMat = new THREE.MeshBasicMaterial({ color: 0x0057ff, toneMapped: false });
+  // Draw order is box walls, black band, blue edges, then object.
+  // The edges ignore depth so each line stays visible from its
+  // screen corner across the black band to the convergence point;
+  // the object is drawn after them, so the horizontal boundary
+  // still passes behind its waist instead of over it.
+  var edgeMat = new THREE.MeshBasicMaterial({
+    color: 0x0057ff, toneMapped: false, depthTest: false, depthWrite: false
+  });
   var boxEdges = [];
   for (var ei = 0; ei < 5; ei++) {
     var tube = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 1, 12), edgeMat);
-    tube.renderOrder = 4;
+    tube.renderOrder = 3;
     tube.frustumCulled = false;
     scene.add(tube);
     boxEdges.push(tube);
@@ -656,8 +685,9 @@ function initApp() {
       g.position.y = Math.abs(Math.sin(t * 1.6)) * 0.014; // feet stay planted
       // eye contact: the head turns to face wherever the viewer is,
       // the moment reviewers singled out on the real device
-      head.rotation.y = clamp(view.az * 0.9, -0.55, 0.55);
-      head.rotation.x = clamp(-0.14 - view.el * 0.7, -0.45, 0.2);
+      var lim = viewLimits();
+      head.rotation.y = clamp(view.az / lim.az * 0.5, -0.55, 0.55);
+      head.rotation.x = clamp(-0.14 - view.el / lim.el * 0.28, -0.45, 0.2);
       armR.rotation.z = 0.35 + Math.sin(t * 2.2) * 0.45 - 0.9; // waving
       armR.rotation.x = Math.sin(t * 2.2) * 0.15;
       armL.rotation.z = -0.35 + Math.sin(t * 1.6 + 1) * 0.12;
@@ -816,7 +846,7 @@ function initApp() {
   objects.crystal = buildCrystal();
   objects.planet = buildPlanet();
   Object.keys(objects).forEach(function (k) {
-    objects[k].traverse(function (m) { if (m.isMesh) m.renderOrder = 3; });
+    objects[k].traverse(function (m) { if (m.isMesh) m.renderOrder = 4; });
     objRoot.add(objects[k]);
   });
 
@@ -879,8 +909,13 @@ function initApp() {
     // the screen edges -- while the interior and the object, lying
     // behind and in front of the plane, shift against it.
     var d = EYE_DIST * view.dist;
-    var ex = Math.tan(view.az) * d;
-    var ey = Math.tan(view.el) * d;
+    // Hard clamp as well as the input limits: leaning in/out
+    // changes d, and the eye projection must stay inside the
+    // opening rectangle at every distance.
+    var ex = clamp(Math.tan(view.az) * d,
+      -screenW * MAX_EYE_X_FRAC, screenW * MAX_EYE_X_FRAC);
+    var ey = clamp(Math.tan(view.el) * d,
+      -SCREEN_H * MAX_EYE_Y_FRAC, SCREEN_H * MAX_EYE_Y_FRAC);
     camera.position.copy(screenCenter)
       .addScaledVector(basisU, ex)
       .addScaledVector(basisV, ey)
@@ -979,9 +1014,10 @@ function initApp() {
   function onTilt(e) {
     if (mode !== "tilt" || e.gamma == null) return;
     if (!tiltBase) tiltBase = { g: e.gamma, b: e.beta };
+    var lim = viewLimits();
     setView(
-      (e.gamma - tiltBase.g) / 30 * MAX_AZ * 1.6 * sensitivity,
-      BASE_EL - (e.beta - tiltBase.b) / 30 * 0.4 * sensitivity,
+      (e.gamma - tiltBase.g) / 30 * lim.az * 1.6 * sensitivity,
+      -(e.beta - tiltBase.b) / 30 * lim.el * 1.6 * sensitivity,
       1
     );
   }
@@ -1020,12 +1056,15 @@ function initApp() {
       toast("今の顔の位置を中央に合わせました");
     }
     // Front camera: moving to your right moves the face left in the raw
-    // frame, hence the sign flip. Head movement stays inside the real
-    // device's +/-25 degree viewing range; leaning in/out (30-80cm on
-    // the real device) only changes the size subtly.
+    // frame, hence the sign flip. A face-centre shift of about 20% of
+    // the frame width (16% of the height) reaches the viewpoint limit;
+    // the limit itself is sized from the opening, so the eye never
+    // swings outside the display rectangle. Leaning in/out only
+    // changes the size subtly.
+    var lim = viewLimits();
     setView(
-      -(f.cx - calib.cx) * 1.9 * MAX_AZ * sensitivity,
-      BASE_EL - (f.cy - calib.cy) * 0.85 * sensitivity,
+      -(f.cx - calib.cx) * 5 * lim.az * sensitivity,
+      -(f.cy - calib.cy) * 6.25 * lim.el * sensitivity,
       clamp(calib.w / Math.max(f.w, 0.05), 0.85, 1.15)
     );
     if (mode === "face") setStatus("顔追跡中", "live");
@@ -1179,7 +1218,7 @@ function initApp() {
       tiltBase = null;
       toast("今の傾きを中央に合わせます");
     } else {
-      setView(0, BASE_EL, 1);
+      setView(0, 0, 1);
       toast("視点を中央に戻しました");
     }
   });
@@ -1242,9 +1281,13 @@ function initApp() {
 
     if (mode === "demo") {
       var amp = reduced ? 0.15 : 1;
+      var lim = viewLimits();
+      // Start at the left-down extreme and sweep through centre to
+      // the right, so the rear vertices visibly slide inside the
+      // fixed opening corners in both directions.
       setView(
-        Math.sin(t * 0.45) * MAX_AZ * 0.85 * amp,
-        BASE_EL + Math.sin(t * 0.32 + 1) * 0.09 * amp,
+        -Math.cos(t * 0.45) * lim.az * 0.9 * amp,
+        -Math.cos(t * 0.32) * lim.el * 0.65 * amp,
         1 + Math.sin(t * 0.23) * 0.045 * amp
       );
     }
@@ -1262,8 +1305,9 @@ function initApp() {
     var obj = objects[currentObj];
     if (obj && obj.userData.update) obj.userData.update(motionT);
 
-    eyeDot.style.left = (50 + (view.az / MAX_AZ) * 40) + "%";
-    eyeDot.style.top = (50 - view.el * 90) + "%";
+    var eyeLim = viewLimits();
+    eyeDot.style.left = (50 + (view.az / eyeLim.az) * 40) + "%";
+    eyeDot.style.top = (50 - (view.el / eyeLim.el) * 40) + "%";
 
     updateCamera();
     renderer.render(scene, camera);
