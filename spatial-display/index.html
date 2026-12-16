@@ -185,7 +185,7 @@
       </div>
     </div>
     <div id="toast" role="status"></div>
-    <div id="hint">斜めの開口部の縁は画面の縁にぴったり固定されています。顔を動かすと、箱の中と立体物だけがずれます。設定はダブルタップ／長押しで開きます。</div>
+    <div id="hint">青い箱はスマホの向こう側にあり、開口部の四隅は画面の縁にぴったり固定されています。顔を動かすと、箱の中と立体物だけがずれます。設定はダブルタップ／長押しで開きます。</div>
     <div id="pip"><video id="cam" playsinline muted></video><div id="faceRect"></div></div>
   </section>
 
@@ -220,8 +220,8 @@
         <input id="sens" type="range" min="0.3" max="2.2" step="0.1" value="1">
       </div>
       <div class="slider">
-        <label for="barH">上の黒帯の高さ <output id="barOut">20%</output></label>
-        <input id="barH" type="range" min="0" max="30" step="1" value="20">
+        <label for="barH">上の黒帯の高さ <output id="barOut">24%</output></label>
+        <input id="barH" type="range" min="0" max="30" step="1" value="24">
       </div>
     </div>
 
@@ -232,7 +232,7 @@
     </div>
 
     <p id="note">
-      斜めに切られた箱の開口部（斜めの穴）の縁が、スマホのディスプレイの縁にぴったり一致して固定されています。顔を動かしても開口部の端は画面の縁から離れず、箱の内部と立体物だけが視点に応じてずれます。立体物は重力に対してまっすぐ立って箱の床に接地し、斜めの開口面が腰あたりを横切るため、頭側は画面より手前、足側は画面より奥になります。上の黒帯も画面の縁に固定され、手前にある頭がその上に重なって飛び出して感じられます。スマホの傾きは設定で浅め・標準・急めの3パターンから選べます。ページを開くと自動でインカメラが起動して顔の位置を追跡します。視聴範囲は本家（ELF-MN1）と同じく上下左右±25°程度に収めています。本家は微細なレンズで左右の目に別々の映像を届けますが、スマホの画面にはそのレンズがないため、両眼の視差までは再現できず、視点移動の視差で近づけています。カメラ映像は端末内だけで処理され、送信・保存はされません。<br>
+      青い箱はスマホの向こう側にあります。斜めに切られた箱の開口部の縁と四隅はスマホのディスプレイの縁にぴったり一致して固定され、顔を動かしても画面の縁から離れません。箱の青い縁は画面上側の左右の角から斜め内側へ下り、画面高さ約58%の左右の点で水平線に集まってから、斜め外側へ下って画面下側の左右の角へ向かいます。この水平線は奥壁と床の境目で、立体物の腰あたりの後ろを横切ります。視点を変えると箱の内部と立体物だけがずれます。立体物は重力に対してまっすぐ立って箱の床に接地し、上の黒帯には頭側が手前に被って飛び出して感じられます。スマホの傾きは設定で浅め・標準・急めの3パターンから選べます。ページを開くと自動でインカメラが起動して顔の位置を追跡します。視聴範囲は本家（ELF-MN1）と同じく上下左右±25°程度に収めています。本家は微細なレンズで左右の目に別々の映像を届けますが、スマホの画面にはそのレンズがないため、両眼の視差までは再現できず、視点移動の視差で近づけています。カメラ映像は端末内だけで処理され、送信・保存はされません。<br>
       参考: <a href="https://www.moguravr.com/elf-mn1-review/" target="_blank" rel="noopener">MoguLive 実機体験レポ</a> /
       <a href="https://av.watch.impress.co.jp/docs/topic/2152028.html" target="_blank" rel="noopener">AV Watch 体験レポート</a> /
       <a href="https://www.sony.jp/spatial-reality-display/products/ELF-MN1/spec/" target="_blank" rel="noopener">ソニー公式仕様</a>
@@ -282,9 +282,10 @@ function initApp() {
      by that rectangle, so anything lying in the opening plane (its
      rim, the top black band) is pinned to the screen edges however
      the viewpoint moves, and only the box interior and the object
-     shift. The object stands upright against gravity on the box
-     floor; the slanted opening plane slices its waist, head in
-     front of the screen, feet behind it. The eye moves within
+     shift. The whole blue box sits beyond the phone; only the
+     object, standing upright against gravity on the box floor,
+     reaches toward the viewer far enough for its head to overlap
+     the top black band. The eye moves within
      about +/-25 degrees, driven by face tracking (demo / tilt are
      fallbacks for when the camera cannot be used). */
   var mode = "demo";               // demo | face | tilt
@@ -293,7 +294,7 @@ function initApp() {
   var view = { az: 0, el: BASE_EL, dist: 1 };        // smoothed
   var viewTarget = { az: 0, el: BASE_EL, dist: 1 };
   var sensitivity = 1;
-  var barFrac = 0.20;              // top black band, fraction of screen height
+  var barFrac = 0.24;              // top black band, fraction of screen height
   var currentObj = "robot";
   var aspect = 1;
 
@@ -421,8 +422,9 @@ function initApp() {
 
   var blackBar = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ color: 0x030405 })
+    new THREE.MeshBasicMaterial({ color: 0x030405, depthWrite: false })
   );
+  blackBar.renderOrder = 2;
   displayGroup.add(blackBar);
 
   // glowing ring where the opening plane cuts the object; it sits in
@@ -435,6 +437,7 @@ function initApp() {
     })
   );
   sliceRing.renderOrder = 21;
+  sliceRing.visible = false;
   displayGroup.add(sliceRing);
 
   function gridTex(base, line) {
@@ -479,15 +482,33 @@ function initApp() {
   }
   var sideL = makeSideWall(), sideR = makeSideWall();
 
-  // interior corner lines: these are inside the box, so they shift
-  // with the viewpoint and make the depth readable
-  var cornerGeo = new THREE.BufferGeometry();
-  cornerGeo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(30), 3));
-  var cornerLines = new THREE.LineSegments(cornerGeo, new THREE.LineBasicMaterial({
-    color: 0x4c6076, transparent: true, opacity: 0.55
-  }));
-  cornerLines.frustumCulled = false;
-  scene.add(cornerLines);
+  // The blue edges of the box, drawn as thick tubes so the shape
+  // reads at a glance: from the top screen corners diagonally
+  // inward to the back-bottom corners (about 58% down the screen),
+  // the horizontal back-wall/floor boundary between them, then
+  // diagonally outward to the bottom screen corners. They lie
+  // inside the box beyond the phone, so they shift with the
+  // viewpoint while their endpoints stay on the screen corners.
+  // renderOrder puts them over the black band (which writes no
+  // depth) but the depth test still hides them behind the object,
+  // so the horizontal boundary passes behind its waist.
+  var edgeMat = new THREE.MeshBasicMaterial({ color: 0x0057ff, toneMapped: false });
+  var boxEdges = [];
+  for (var ei = 0; ei < 5; ei++) {
+    var tube = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 1, 12), edgeMat);
+    tube.renderOrder = 4;
+    tube.frustumCulled = false;
+    scene.add(tube);
+    boxEdges.push(tube);
+  }
+  var _edgeDir = new THREE.Vector3(), _edgeUp = new THREE.Vector3(0, 1, 0);
+  function setEdge(mesh, ax, ay, az, bx, by, bz) {
+    _edgeDir.set(bx - ax, by - ay, bz - az);
+    var len = _edgeDir.length();
+    mesh.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    mesh.scale.set(1, len, 1);
+    mesh.quaternion.setFromUnitVectors(_edgeUp, _edgeDir.normalize());
+  }
 
   function updateBlackBar() {
     var barH = SCREEN_H * barFrac;
@@ -531,16 +552,11 @@ function initApp() {
     setSideWall(sideL, -hw, frontZ, backZ, topY);
     setSideWall(sideR, hw, frontZ, backZ, topY);
 
-    var c = cornerGeo.attributes.position.array;
-    var pts = [
-      -hw, GROUND_Y, backZ,   hw, GROUND_Y, backZ,    // floor / back
-      -hw, GROUND_Y, backZ,  -hw, topY, backZ,        // back / left
-       hw, GROUND_Y, backZ,   hw, topY, backZ,        // back / right
-      -hw, GROUND_Y, frontZ, -hw, GROUND_Y, backZ,    // floor / left
-       hw, GROUND_Y, frontZ,  hw, GROUND_Y, backZ     // floor / right
-    ];
-    for (var i = 0; i < pts.length; i++) c[i] = pts[i];
-    cornerGeo.attributes.position.needsUpdate = true;
+    setEdge(boxEdges[0], -hw, GROUND_Y, backZ,  hw, GROUND_Y, backZ);   // back wall / floor
+    setEdge(boxEdges[1], -hw, topY, backZ,     -hw, GROUND_Y, backZ);   // top-left corner down-inward
+    setEdge(boxEdges[2],  hw, topY, backZ,      hw, GROUND_Y, backZ);   // top-right corner down-inward
+    setEdge(boxEdges[3], -hw, GROUND_Y, frontZ, -hw, GROUND_Y, backZ);  // out to bottom-left corner
+    setEdge(boxEdges[4],  hw, GROUND_Y, frontZ,  hw, GROUND_Y, backZ);  // out to bottom-right corner
 
     floorTex.repeat.set(Math.max(1, screenW / 0.6), Math.max(1, (frontZ - backZ) / 0.6));
     backTex.repeat.set(Math.max(1, screenW / 0.6), Math.max(1, (topY - GROUND_Y) / 0.6));
@@ -799,16 +815,20 @@ function initApp() {
   objects.robot = buildRobot();
   objects.crystal = buildCrystal();
   objects.planet = buildPlanet();
-  Object.keys(objects).forEach(function (k) { objRoot.add(objects[k]); });
+  Object.keys(objects).forEach(function (k) {
+    objects[k].traverse(function (m) { if (m.isMesh) m.renderOrder = 3; });
+    objRoot.add(objects[k]);
+  });
 
-  /* Placement: feet/base on the box floor, object upright against
-     gravity and centered so the slanted opening plane slices its
-     waist, head in front of the screen and overlapping the black band.
-     scale, rootY, contact-shadow width, slice-ring radius */
+  /* Placement: feet/base on the box floor inside the box beyond
+     the phone (z < 0), object upright against gravity, tall enough
+     for its head/top to overlap the top black band in front while
+     the back-wall/floor boundary crosses behind its waist.
+     scale, rootY, depth, contact-shadow width, slice-ring radius */
   var placement = {
-    robot:   { s: 1.12, y: GROUND_Y + 0.805 * 1.12, shadow: 1.25, ring: 0.44 },
-    crystal: { s: 1.34, y: GROUND_Y + 0.70 * 1.34,  shadow: 1.9,  ring: 0.58 },
-    planet:  { s: 1.42, y: 0.42,                   shadow: 1.5,  ring: 0.34 }
+    robot:   { s: 1.22, y: GROUND_Y + 0.805 * 1.22, z: -0.38, shadow: 1.25, ring: 0.44 },
+    crystal: { s: 1.38, y: GROUND_Y + 0.70 * 1.38,  z: -0.38, shadow: 1.9,  ring: 0.58 },
+    planet:  { s: 1.34, y: 0.34,                   z: -0.30, shadow: 1.5,  ring: 0.34 }
   };
   var accentByObj = { robot: 0xffc9a8, crystal: 0x9fdcff, planet: 0xffe2b4 };
   function selectObject(name) {
@@ -818,9 +838,10 @@ function initApp() {
     // narrow (portrait) openings are much narrower than they are
     // tall, so shrink the object a little there to keep it inside
     // the rim instead of clipping against the screen edges
-    var fit = clamp(aspect * 0.55 + 0.62, 0.86, 1);
+    var fit = clamp(aspect * 0.55 + 0.62, 0.86, 0.90);
     objRoot.scale.setScalar(p.s * fit);
-    objRoot.position.set(0, GROUND_Y + (p.y - GROUND_Y) * fit, 0);
+    objRoot.position.set(0, GROUND_Y + (p.y - GROUND_Y) * fit, p.z);
+    contactShadow.position.z = p.z;
     contactShadow.scale.set(p.shadow * fit, p.shadow * fit * 0.72, 1);
     sliceRing.scale.set(p.ring * fit, p.ring * fit, 1);
     rim.color.setHex(accentByObj[name]);
@@ -1107,7 +1128,7 @@ function initApp() {
       calib = null; lastFace = null;
       setMode("face");
       setStatus("顔を探しています…");
-      showHint("顔を左右・上下に動かしてみてください。開口部の縁は画面の縁から離れず、箱の中と、画面より手前の頭・奥の足が逆向きにずれます。近づくと少し大きく見えます。");
+      showHint("顔を左右・上下に動かしてみてください。青い箱の開口部の四隅は画面の縁から離れず、向こう側の箱の中と立体物だけがずれます。近づくと少し大きく見えます。");
       var start = ("FaceDetector" in window)
         ? Promise.resolve().then(startNativeDetector)
         : startMediaPipe();
