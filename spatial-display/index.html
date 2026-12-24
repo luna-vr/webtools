@@ -218,6 +218,11 @@
       <button class="chip" type="button" data-obj="planet" aria-pressed="false">惑星</button>
     </div>
 
+    <div class="slider">
+      <label for="depthPos">オブジェクトの前後位置（右ほど手前） <output id="depthOut">+18</output></label>
+      <input id="depthPos" type="range" min="-20" max="40" step="1" value="18">
+    </div>
+
     <div class="sliders">
       <div class="slider">
         <label for="sens">視点の感度 <output id="sensOut">1.0</output></label>
@@ -236,7 +241,7 @@
     </div>
 
     <p id="note">
-      青い箱はスマホの向こう側にあります。上の黒帯は表示領域の上端に固定された全幅の帯で、箱の開口部の上辺は黒帯の下端に一致します。青い箱の上の左右頂点は画面上隅ではなく、画面左右端と黒帯下端が交わる点にあり、黒帯を太くするとその2頂点と青い斜め線の開始点も黒帯下端に沿って下へ移動し、細くすると上へ戻ります。下の左右頂点は画面下隅に固定されています。青い斜め線は上の2頂点から斜め内側へ下り、腰あたりの水平線の両端にある奥の2頂点に集まってから、斜め外側へ下って画面下隅へ向かいます。この水平線は奥の面と床の境目で、立体物の腰あたりの後ろを横切ります。視点を変えると奥の2頂点と箱の内部・立体物だけがずれ、上の2頂点と下隅は動きません。立体物は重力に対してまっすぐ立って箱の床に接地し、上の黒帯には頭側が手前に被って飛び出して感じられます。スマホを立てかける角度は、設定のスライダーで机面から40°〜65°まで連続調整でき、浅め40°・標準52°・急め65°のプリセットとも連動します（机面からの角度が小さいほど寝かせた浅い角度、大きいほど立てた急な角度です）。ページを開くと自動でインカメラが起動して顔の位置を追跡します。顔の移動量は、視点が画面の開口部の内側に収まる範囲へ変換しています。本家は微細なレンズで左右の目に別々の映像を届けますが、スマホの画面にはそのレンズがないため、両眼の視差までは再現できず、視点移動の視差で近づけています。カメラ映像は端末内だけで処理され、送信・保存はされません。<br>
+      青い箱はスマホの向こう側にあります。上の黒帯は表示領域の上端に固定された全幅の帯で、箱の開口部の上辺は黒帯の下端に一致します。青い箱の上の左右頂点は画面上隅ではなく、画面左右端と黒帯下端が交わる点にあり、黒帯を太くするとその2頂点と青い斜め線の開始点も黒帯下端に沿って下へ移動し、細くすると上へ戻ります。下の左右頂点は画面下隅に固定されています。青い斜め線は上の2頂点から斜め内側へ下り、腰あたりの水平線の両端にある奥の2頂点に集まってから、斜め外側へ下って画面下隅へ向かいます。この水平線は奥の面と床の境目で、立体物の腰あたりの後ろを横切ります。視点を変えると奥の2頂点と箱の内部・立体物だけがずれ、上の2頂点と下隅は動きません。立体物は重力に対してまっすぐ立って箱の床に接地し、上の黒帯には頭側が手前に被って飛び出して感じられます。スマホを立てかける角度は、設定のスライダーで机面から40°〜65°まで連続調整でき、浅め40°・標準52°・急め65°のプリセットとも連動します（机面からの角度が小さいほど寝かせた浅い角度、大きいほど立てた急な角度です）。オブジェクトの前後位置スライダーは、立体物を箱の奥から開口部・見る人の方向へ出し入れするもので、右へ動かすほど手前に出ます。ロボットは初期状態で少し手前（+18）に立っており、0が以前の位置です。位置はオブジェクトごとに保持されます。ページを開くと自動でインカメラが起動して顔の位置を追跡します。顔の移動量は、視点が画面の開口部の内側に収まる範囲へ変換しています。本家は微細なレンズで左右の目に別々の映像を届けますが、スマホの画面にはそのレンズがないため、両眼の視差までは再現できず、視点移動の視差で近づけています。カメラ映像は端末内だけで処理され、送信・保存はされません。<br>
       参考: <a href="https://www.moguravr.com/elf-mn1-review/" target="_blank" rel="noopener">MoguLive 実機体験レポ</a> /
       <a href="https://av.watch.impress.co.jp/docs/topic/2152028.html" target="_blank" rel="noopener">AV Watch 体験レポート</a> /
       <a href="https://www.sony.jp/spatial-reality-display/products/ELF-MN1/spec/" target="_blank" rel="noopener">ソニー公式仕様</a>
@@ -261,6 +266,7 @@ function initApp() {
   var pip = document.getElementById("pip");
   var video = document.getElementById("cam");
   var faceRect = document.getElementById("faceRect");
+  var depthInput = document.getElementById("depthPos");
   var sensInput = document.getElementById("sens");
   var barInput = document.getElementById("barH");
   var angleInput = document.getElementById("tiltAngle");
@@ -448,6 +454,7 @@ function initApp() {
   var SLICE_Y = -0.15;             // opening plane crosses the object axis here
   var EYE_DIST = 3.1;              // neutral eye distance from the opening plane
   var screenW = SCREEN_H;
+  var floorFrontZ = 0, floorBackZ = 0; // box floor extent, set by layoutBox()
   var screenCenter = new THREE.Vector3();
   var basisU = new THREE.Vector3(1, 0, 0);   // screen right
   var basisV = new THREE.Vector3(0, 1, 0);   // screen up, along the slant
@@ -591,6 +598,7 @@ function initApp() {
     var cz = (SLICE_Y - cy) * Math.tan(tilt);
     var frontZ = cz + SCREEN_H * sinT / 2;   // bottom edge of the opening
     var backZ = cz - SCREEN_H * sinT / 2;    // floor rear edge / display top edge
+    floorFrontZ = frontZ; floorBackZ = backZ;
     // Opening top edge = black band's lower edge, a point on the
     // display plane barFrac of the display height below its top.
     // Its ends are the blue box's upper vertices: on the screen
@@ -896,12 +904,24 @@ function initApp() {
      the phone (z < 0), object upright against gravity, tall enough
      for its head/top to overlap the top black band in front while
      the back-wall/floor boundary crosses behind its waist.
-     scale, rootY, depth, contact-shadow width, slice-ring radius */
+     scale, rootY, depth, contact-shadow width, slice-ring radius.
+     The depth slider adds a front/back offset (in hundredths of a
+     scene unit, positive toward the viewer) on top of each base
+     depth, remembered per object. The robot starts at +18, i.e.
+     standing at z = -0.20 instead of its former -0.38: a little
+     out of the box toward the opening, feet still planted on the
+     floor (the move is purely horizontal, rootY is unchanged),
+     the waist-height rear boundary still behind its body, and
+     its head further in front of the black band. The slider
+     range (-20..+40) is further clamped per object so its
+     feet/base footprint (back/front extents, local units) always
+     stays on the box floor at any lean angle. */
   var placement = {
-    robot:   { s: 1.22, y: GROUND_Y + 0.805 * 1.22, z: -0.38, shadow: 1.25, ring: 0.44 },
-    crystal: { s: 1.38, y: GROUND_Y + 0.70 * 1.38,  z: -0.38, shadow: 1.9,  ring: 0.58 },
-    planet:  { s: 1.34, y: 0.34,                   z: -0.30, shadow: 1.5,  ring: 0.34 }
+    robot:   { s: 1.22, y: GROUND_Y + 0.805 * 1.22, z: -0.38, shadow: 1.25, ring: 0.44, back: 0.10, front: 0.20 },
+    crystal: { s: 1.38, y: GROUND_Y + 0.70 * 1.38,  z: -0.38, shadow: 1.9,  ring: 0.58, back: 0.30, front: 0.30 },
+    planet:  { s: 1.34, y: 0.34,                   z: -0.30, shadow: 1.5,  ring: 0.34, back: 0.34, front: 0.34 }
   };
+  var depthOffsetByObj = { robot: 0.18, crystal: 0, planet: 0 };
   var accentByObj = { robot: 0xffc9a8, crystal: 0x9fdcff, planet: 0xffe2b4 };
   function selectObject(name) {
     currentObj = name;
@@ -911,9 +931,14 @@ function initApp() {
     // tall, so shrink the object a little there to keep it inside
     // the rim instead of clipping against the screen edges
     var fit = clamp(aspect * 0.55 + 0.62, 0.86, 0.90);
+    var z = clamp(p.z + depthOffsetByObj[name],
+      floorBackZ + p.back * p.s * fit, floorFrontZ - p.front * p.s * fit);
     objRoot.scale.setScalar(p.s * fit);
-    objRoot.position.set(0, GROUND_Y + (p.y - GROUND_Y) * fit, p.z);
-    contactShadow.position.z = p.z;
+    objRoot.position.set(0, GROUND_Y + (p.y - GROUND_Y) * fit, z);
+    contactShadow.position.z = z;
+    depthInput.value = Math.round(depthOffsetByObj[name] * 100);
+    document.getElementById("depthOut").textContent =
+      (depthOffsetByObj[name] > 0 ? "+" : "") + Math.round(depthOffsetByObj[name] * 100);
     contactShadow.scale.set(p.shadow * fit, p.shadow * fit * 0.72, 1);
     sliceRing.scale.set(p.ring * fit, p.ring * fit, 1);
     rim.color.setHex(accentByObj[name]);
@@ -1266,6 +1291,10 @@ function initApp() {
   });
 
   /* ================= controls ================= */
+  depthInput.addEventListener("input", function () {
+    depthOffsetByObj[currentObj] = parseInt(depthInput.value, 10) / 100;
+    selectObject(currentObj);
+  });
   sensInput.addEventListener("input", function () {
     sensitivity = parseFloat(sensInput.value);
     document.getElementById("sensOut").textContent = sensitivity.toFixed(1);
@@ -1292,6 +1321,7 @@ function initApp() {
         parseInt(chip.dataset.angle, 10) === deskAngle ? "true" : "false");
     });
     layoutBox();
+    selectObject(currentObj); // floor extent changed: re-clamp front/back position
   }
   angleInput.addEventListener("input", function () {
     setDeskAngle(parseFloat(angleInput.value));
