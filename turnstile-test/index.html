@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turnstileテスト</title>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</head>
+<body>
+<h1>Turnstileテスト</h1>
+<div class="cf-turnstile" data-sitekey="0x4AAAAAAHBjBYsVUG6nOs0x" data-callback="onSuccess"></div>
+<p id="status">確認中…</p>
+<script>
+function onSuccess(token) {
+  document.getElementById('status').textContent = 'トークン取得成功';
+}
+</script>
+</body>
+</html>
