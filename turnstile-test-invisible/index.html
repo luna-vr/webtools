@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turnstileテスト（見えない形）</title>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</head>
+<body>
+<h1>Turnstileテスト（見えない形）</h1>
+<p>表示なしでチェックが完了するか確認するテストページです。</p>
+<div class="cf-turnstile" data-sitekey="0x4AAAAAAHBmBPuhYHAy99Kc" data-callback="onSuccess" data-error-callback="onError" data-expired-callback="onExpired"></div>
+<p id="status">確認中…</p>
+<script>
+function onSuccess(token) {
+  document.getElementById('status').textContent = '成功しました! トークン取得成功';
+}
+function onError(error) {
+  document.getElementById('status').textContent = '失敗しました: ' + error;
+}
+function onExpired() {
+  document.getElementById('status').textContent = 'トークンの期限が切れました';
+}
+</script>
+</body>
+</html>
